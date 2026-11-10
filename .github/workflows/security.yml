@@ -1,0 +1,42 @@
+name: Security
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: composer audit
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the Podman image
+        run: make image PHP=8.3
+
+      - name: Install dependencies
+        run: make install PHP=8.3
+
+      - name: composer audit
+        run: make audit PHP=8.3
+
+  spec-drift:
+    name: OpenAPI spec drift
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Re-fetches https://docs.sendertr.com/openapi.json and fails when its
+      # SHA-256 differs from resources/openapi/<version>.json.sha256.
+      - name: Compare the live spec with the snapshot
+        run: make spec-drift

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: PHP ${{ matrix.php }} / ${{ matrix.deps }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+        deps: [highest, lowest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same Podman images as local development (Containerfile).
+      - name: Build the Podman image
+        run: make image PHP=${{ matrix.php }}
+
+      - name: Install dependencies (highest)
+        run: make install PHP=${{ matrix.php }}
+
+      - name: composer validate --strict
+        run: make validate PHP=${{ matrix.php }}
+
+      - name: CS check (PER-CS 2.0)
+        run: make cs PHP=${{ matrix.php }}
+
+      - name: PHPStan
+        run: make stan PHP=${{ matrix.php }}
+
+      # Resolves ${{ matrix.deps }} dependencies into .build/, then runs PHPUnit
+      # in a container started with --network=none.
+      - name: PHPUnit
+        run: make ${{ matrix.deps == 'lowest' && 'lowest' || 'test' }} PHP=${{ matrix.php }}
+
+      - name: composer audit
+        run: make audit PHP=${{ matrix.php }}
