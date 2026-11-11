@@ -31,13 +31,16 @@ final class InjectedClientTest extends SdkTestCase
         yield 'messages' => [static fn(Client $c): mixed => $c->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), 'key-1'), 'POST', '/send', ['to' => 'a@example.com', 'subject' => 'S'], true];
         yield 'templates' => [static fn(Client $c): mixed => $c->templates()->get('welcome'), 'GET', '/templates/welcome', null, false];
         yield 'verify' => [static fn(Client $c): mixed => $c->verify('a@example.com'), 'POST', '/verify', ['email' => 'a@example.com'], false];
-        yield 'checkContent' => [static fn(Client $c): mixed => $c->checkContent(['html' => '<p>x</p>']), 'POST', '/check/content', ['html' => '<p>x</p>'], false];
+        yield 'checkContent' => [static fn(Client $c): mixed => $c->checkContent(['subject' => 'S', 'html' => '<p>x</p>']), 'POST', '/check/content', ['subject' => 'S', 'html' => '<p>x</p>'], false];
         yield 'account' => [static fn(Client $c): mixed => $c->account()->me(), 'GET', '/me', null, false];
-        yield 'webhooks' => [static fn(Client $c): mixed => $c->webhooks()->create(['url' => 'https://example.com/h']), 'POST', '/webhooks', ['url' => 'https://example.com/h'], false];
+        yield 'webhooks' => [static fn(Client $c): mixed => $c->webhooks()->create('https://example.com/h', ['delivered']), 'POST', '/webhooks', ['url' => 'https://example.com/h', 'events' => ['delivered']], false];
         yield 'contacts' => [static fn(Client $c): mixed => $c->contacts()->delete(7), 'DELETE', '/contacts/7', null, false];
         yield 'lists' => [static fn(Client $c): mixed => $c->lists()->list(), 'GET', '/lists', null, false];
         yield 'segments' => [static fn(Client $c): mixed => $c->segments()->list(), 'GET', '/segments', null, false];
         yield 'campaigns' => [static fn(Client $c): mixed => $c->campaigns()->createDraft(['name' => 'K']), 'POST', '/campaigns', ['name' => 'K'], false];
+        yield 'suppressions' => [static fn(Client $c): mixed => $c->suppressions()->removalRequest(4), 'GET', '/suppressions/removal-requests/4', null, false];
+        yield 'recipients' => [static fn(Client $c): mixed => $c->recipients()->forget('a@example.com'), 'POST', '/recipients/forget', ['email' => 'a@example.com'], false];
+        yield 'ecommerce' => [static fn(Client $c): mixed => $c->ecommerce()->track(['event' => 'cart.abandoned', 'email' => 'a@example.com']), 'POST', '/webhooks/ecommerce', ['event' => 'cart.abandoned', 'email' => 'a@example.com'], false];
     }
 
     /**
@@ -49,7 +52,7 @@ final class InjectedClientTest extends SdkTestCase
     public function resourcesWorkThroughAnInjectedPsr18Client(\Closure $call, string $method, string $path, ?array $body, bool $withKey): void
     {
         $factory = new PhpHttpMockFactory();
-        $factory->client->addResponse(self::jsonResponse(200, ['ok' => true]));
+        $factory->client->addResponse(self::jsonResponse(200, ['data' => []]));
 
         $call($this->registry($factory)->get());
 
@@ -79,7 +82,7 @@ final class InjectedClientTest extends SdkTestCase
     public function theInjectedFactoryReceivesTheProfile(): void
     {
         $factory = new PhpHttpMockFactory();
-        $factory->client->setDefaultResponse(self::jsonResponse(200, []));
+        $factory->client->setDefaultResponse(self::jsonResponse(200, ['data' => []]));
         $registry = $this->registry($factory);
 
         $client = $registry->get();

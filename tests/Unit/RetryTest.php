@@ -70,11 +70,11 @@ final class RetryTest extends SdkTestCase
     {
         $this->mock->json(429, ['error' => 'rate_limited', 'message' => 'x', 'retry_after' => 7]);
         $this->mock->json(429, ['error' => 'rate_limited', 'message' => 'x', 'retry_after' => 2]);
-        $this->mock->json(200, ['id' => 1]);
+        $this->mock->json(200, ['data' => ['account' => ['id' => 1]]]);
 
         $result = $this->client($this->profile(maxAttempts: 3))->account()->me();
 
-        self::assertSame(['id' => 1], $result->payload);
+        self::assertSame(1, $result->id);
         self::assertSame(3, $this->mock->count());
         self::assertSame([7.0, 2.0], $this->sleeper->sleeps());
     }
@@ -99,7 +99,7 @@ final class RetryTest extends SdkTestCase
     public function rateLimitsWithoutRetryAfterUseBackoff(): void
     {
         $this->mock->json(429, ['error' => 'rate_limited', 'message' => 'x']);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client($this->profile(maxAttempts: 2))->account()->me();
 
@@ -110,7 +110,7 @@ final class RetryTest extends SdkTestCase
     public function longRetryAfterIsNotWaitedFor(): void
     {
         $this->mock->json(429, ['error' => 'daily_limit', 'message' => 'x', 'retry_after' => 3600]);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         try {
             $this->client($this->profile(maxAttempts: 3))->account()->me();
@@ -130,6 +130,8 @@ final class RetryTest extends SdkTestCase
     {
         yield 'GET /me' => [static fn(Client $c): mixed => $c->account()->me()];
         yield 'GET /messages' => [static fn(Client $c): mixed => $c->messages()->list()];
+        yield 'GET /suppressions/{email}' => [static fn(Client $c): mixed => $c->suppressions()->get('a@example.com')];
+        yield 'GET /segments/{id}' => [static fn(Client $c): mixed => $c->segments()->get(9)];
         yield 'POST /send' => [static fn(Client $c): mixed => $c->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'))];
         yield 'POST /send/batch' => [static fn(Client $c): mixed => $c->messages()->sendBatch([new SendRequest(to: 'a@example.com', subject: 'S')])];
     }
@@ -166,17 +168,25 @@ final class RetryTest extends SdkTestCase
     public static function nonIdempotentOperations(): iterable
     {
         yield 'POST /verify' => [static fn(Client $c): mixed => $c->verify('a@example.com')];
-        yield 'POST /check/content' => [static fn(Client $c): mixed => $c->checkContent(['html' => 'x'])];
-        yield 'POST /templates' => [static fn(Client $c): mixed => $c->templates()->create(['key' => 'k'])];
-        yield 'PUT /templates/{key}' => [static fn(Client $c): mixed => $c->templates()->newVersion('k', ['html' => 'x'])];
-        yield 'DELETE /templates/{key}' => [static fn(Client $c): mixed => $c->templates()->delete('k')];
-        yield 'POST /templates/{key}/activate/{version}' => [static fn(Client $c): mixed => $c->templates()->activate('k', 1)];
+        yield 'POST /verify/bulk' => [static fn(Client $c): mixed => $c->verifyBulk(['a@example.com'])];
+        yield 'POST /check/content' => [static fn(Client $c): mixed => $c->checkContent(['subject' => 'S', 'html' => 'x'])];
+        yield 'POST /recipients/forget' => [static fn(Client $c): mixed => $c->recipients()->forget('a@example.com')];
+        yield 'POST /templates' => [static fn(Client $c): mixed => $c->templates()->create(['key' => 'k1'])];
+        yield 'PUT /templates/{key}' => [static fn(Client $c): mixed => $c->templates()->newVersion('k1', ['html' => 'x'])];
+        yield 'DELETE /templates/{key}' => [static fn(Client $c): mixed => $c->templates()->delete('k1')];
+        yield 'POST /templates/{key}/activate/{version}' => [static fn(Client $c): mixed => $c->templates()->activate('k1', 1)];
         yield 'DELETE /messages/{id}' => [static fn(Client $c): mixed => $c->messages()->cancel('msg_1')];
-        yield 'POST /webhooks' => [static fn(Client $c): mixed => $c->webhooks()->create(['url' => 'https://x'])];
+        yield 'POST /suppressions/removal-requests' => [static fn(Client $c): mixed => $c->suppressions()->requestRemoval('a@example.com')];
+        yield 'POST /webhooks' => [static fn(Client $c): mixed => $c->webhooks()->create('https://x', ['delivered'])];
+        yield 'DELETE /webhooks/{id}' => [static fn(Client $c): mixed => $c->webhooks()->delete(1)];
+        yield 'POST /webhooks/ecommerce' => [static fn(Client $c): mixed => $c->ecommerce()->track(['event' => 'order.created', 'email' => 'a@example.com'])];
         yield 'POST /contacts' => [static fn(Client $c): mixed => $c->contacts()->upsert(['email' => 'a@example.com'])];
+        yield 'POST /contacts/bulk' => [static fn(Client $c): mixed => $c->contacts()->bulkUpsert([['email' => 'a@example.com']])];
         yield 'PUT /contacts/{id}' => [static fn(Client $c): mixed => $c->contacts()->update(1, ['city' => 'x'])];
         yield 'DELETE /contacts/{id}' => [static fn(Client $c): mixed => $c->contacts()->delete(1)];
-        yield 'POST /lists' => [static fn(Client $c): mixed => $c->lists()->create(['name' => 'x'])];
+        yield 'POST /lists' => [static fn(Client $c): mixed => $c->lists()->create('x')];
+        yield 'PUT /lists/{id}' => [static fn(Client $c): mixed => $c->lists()->update(1, ['name' => 'x'])];
+        yield 'DELETE /lists/{id}' => [static fn(Client $c): mixed => $c->lists()->delete(1)];
         yield 'POST /campaigns' => [static fn(Client $c): mixed => $c->campaigns()->createDraft(['name' => 'x'])];
     }
 
@@ -188,7 +198,7 @@ final class RetryTest extends SdkTestCase
     public function serverErrorsAreNotRetriedForOtherWrites(\Closure $call): void
     {
         $this->mock->json(500, ['error' => 'server_error', 'message' => 'x']);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         try {
             $call($this->client($this->profile(maxAttempts: 5)));
@@ -208,7 +218,7 @@ final class RetryTest extends SdkTestCase
     public function networkErrorsAreNotRetriedForOtherWrites(\Closure $call): void
     {
         $this->mock->append($this->connectError());
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         try {
             $call($this->client($this->profile(maxAttempts: 5)));
@@ -243,7 +253,7 @@ final class RetryTest extends SdkTestCase
         for ($i = 0; $i < 7; ++$i) {
             $this->mock->append($this->connectError());
         }
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client($this->profile(maxAttempts: 8))->account()->me();
 
@@ -277,7 +287,7 @@ final class RetryTest extends SdkTestCase
     public function aCallerKeyIsSentUnchangedOnEveryAttempt(): void
     {
         $this->mock->json(500, ['error' => 'server_error', 'message' => 'x']);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client($this->profile(maxAttempts: 2))->messages()->sendBatch([new SendRequest(to: 'a@example.com', subject: 'S')], idempotencyKey: 'order-1001');
 
@@ -346,5 +356,41 @@ final class RetryTest extends SdkTestCase
         $this->client()->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), $key);
 
         self::assertSame($key, $this->mock->last()->getHeaderLine('Idempotency-Key'));
+    }
+
+    #[Test]
+    public function theRetryAfterHeaderIsUsedWhenTheBodyHasNoRetryAfter(): void
+    {
+        $this->mock->json(429, ['error' => 'rate_limited', 'message' => 'x'], ['Retry-After' => '4']);
+        $this->mock->json(429, ['error' => 'rate_limited', 'message' => 'x', 'retry_after' => 3], ['Retry-After' => '9']);
+        $this->mock->json(200, ['data' => ['account' => ['id' => 1]]]);
+
+        $this->client($this->profile(maxAttempts: 3))->account()->me();
+
+        self::assertSame([4.0, 3.0], $this->sleeper->sleeps(), 'The body field wins over the header.');
+    }
+
+    #[Test]
+    public function idempotencyInProgressIsRetriedWithTheSameKey(): void
+    {
+        $this->mock->json(409, ['error' => 'idempotency_in_progress', 'message' => 'x']);
+        $this->mock->json(202, ['success' => true, 'id' => 'msg_1'], ['Idempotent-Replayed' => 'true']);
+
+        $response = $this->client($this->profile(maxAttempts: 3))->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), 'order-7');
+
+        self::assertSame('msg_1', $response->id);
+        self::assertTrue($response->replayed);
+        self::assertSame([0.5], $this->sleeper->sleeps());
+        self::assertSame(['order-7', 'order-7'], array_map(static fn($r): string => $r->getHeaderLine('Idempotency-Key'), $this->mock->requests()));
+    }
+
+    #[Test]
+    public function idempotencyInProgressIsThrownWithoutRetries(): void
+    {
+        $this->mock->json(409, ['error' => 'idempotency_in_progress', 'message' => 'x']);
+
+        $this->expectException(\SenderTR\Exception\IdempotencyInProgressException::class);
+
+        $this->client()->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), 'order-7');
     }
 }

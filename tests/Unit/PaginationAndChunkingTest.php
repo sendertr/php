@@ -98,13 +98,13 @@ final class PaginationAndChunkingTest extends SdkTestCase
     #[Test]
     public function aPayloadWithoutMetaIsASinglePage(): void
     {
-        $this->mock->json(200, ['data' => [['id' => 'w1']]]);
+        $this->mock->json(200, ['data' => [['id' => 1]]]);
 
         $page = $this->client()->webhooks()->list();
 
         self::assertNull($page->meta());
         self::assertFalse($page->hasNextPage());
-        self::assertSame([['id' => 'w1']], $page->all());
+        self::assertSame([1], array_map(static fn($w): ?int => $w->id, $page->all()));
         self::assertSame(1, $this->mock->count());
     }
 
@@ -114,7 +114,7 @@ final class PaginationAndChunkingTest extends SdkTestCase
         $this->mock->json(200, ['data' => [['id' => 1]], 'meta' => ['current_page' => 1, 'last_page' => 2]]);
         $this->mock->json(200, ['data' => [['id' => 2]], 'meta' => ['current_page' => 2, 'last_page' => 2]]);
 
-        self::assertSame([['id' => 1], ['id' => 2]], $this->client()->contacts()->list()->all());
+        self::assertSame([1, 2], array_map(static fn($c): ?int => $c->id, $this->client()->contacts()->list()->all()));
         self::assertSame(self::BASE . '/contacts?page=2', (string) $this->mock->last()->getUri());
     }
 
@@ -206,9 +206,9 @@ final class PaginationAndChunkingTest extends SdkTestCase
     #[Test]
     public function sendToEachChunksBy500WithOneDerivedKeyPerChunk(): void
     {
-        $this->mock->json(200, ['chunk' => 0]);
-        $this->mock->json(200, ['chunk' => 1]);
-        $this->mock->json(200, ['chunk' => 2]);
+        $this->mock->json(200, ['accepted' => 500, 'rejected' => 0, 'results' => []]);
+        $this->mock->json(200, ['accepted' => 499, 'rejected' => 1, 'results' => []]);
+        $this->mock->json(200, ['accepted' => 1, 'rejected' => 0, 'results' => []]);
         $recipients = self::recipients(1001);
 
         $results = $this->client()->messages()->sendToEach(
@@ -218,7 +218,8 @@ final class PaginationAndChunkingTest extends SdkTestCase
         );
 
         self::assertCount(3, $results);
-        self::assertSame(['chunk' => 2], $results[2]->payload);
+        self::assertSame(1, $results[2]->accepted);
+        self::assertSame(1, $results[1]->rejected);
         $requests = $this->mock->requests();
         self::assertCount(3, $requests);
 
@@ -230,7 +231,7 @@ final class PaginationAndChunkingTest extends SdkTestCase
     #[Test]
     public function sendToEachWithOneChunkUsesTheKeyUnchanged(): void
     {
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client()->messages()->sendToEach(new SendRequest(subject: 'Duyuru', html: '<p>Merhaba</p>'), self::recipients(3), 'k');
 
@@ -240,8 +241,8 @@ final class PaginationAndChunkingTest extends SdkTestCase
     #[Test]
     public function sendToEachWithoutKeyOrRetriesSendsNoKey(): void
     {
-        $this->mock->json(200, []);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client()->messages()->sendToEach(new SendRequest(subject: 'S'), self::recipients(501));
 
@@ -254,8 +255,8 @@ final class PaginationAndChunkingTest extends SdkTestCase
     public function sendToEachDerivesKeysFromAGeneratedKeyWhenRetriesAreEnabled(): void
     {
         $this->mock->json(500, ['error' => 'server_error', 'message' => 'x']);
-        $this->mock->json(200, []);
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
+        $this->mock->json(200, ['data' => []]);
 
         $this->client($this->profile(maxAttempts: 2))->messages()->sendToEach(new SendRequest(subject: 'S'), self::recipients(501));
 
@@ -280,24 +281,36 @@ final class PaginationAndChunkingTest extends SdkTestCase
     }
 
     #[Test]
-    public function sendToEachCopiesCcAndBccToEveryMessage(): void
+    public function sendToEachRejectsCcAndBccBeforeSending(): void
     {
-        $this->mock->json(200, []);
+        try {
+            $this->client()->messages()->sendToEach(new SendRequest(subject: 'S', cc: ['cc@example.com'], bcc: ['audit@example.com']), ['a@example.com', 'b@example.com']);
+            self::fail('InvalidArgumentException expected.');
+        } catch (InvalidArgumentException $e) {
+            self::assertStringContainsString('sets cc, bcc', $e->getMessage());
+        }
 
-        $this->client()->messages()->sendToEach(new SendRequest(subject: 'S', cc: ['cc@example.com'], bcc: ['audit@example.com']), ['a@example.com', 'b@example.com']);
+        self::assertSame(0, $this->mock->count());
+    }
 
-        self::assertSame([
-            'messages' => [
-                ['to' => 'a@example.com', 'subject' => 'S', 'cc' => ['cc@example.com'], 'bcc' => ['audit@example.com']],
-                ['to' => 'b@example.com', 'subject' => 'S', 'cc' => ['cc@example.com'], 'bcc' => ['audit@example.com']],
-            ],
-        ], self::jsonBody($this->mock->last()));
+    #[Test]
+    public function aSplitSendWithCcIsRejectedButASingleRecipientSendKeepsIt(): void
+    {
+        $this->mock->json(202, ['success' => true, 'id' => 'msg_1']);
+        $base = new SendRequest(subject: 'S', cc: ['cc@example.com']);
+
+        $outcome = $this->client($this->profile(split: true))->messages()->sendToRecipients($base, ['a@example.com']);
+        self::assertFalse($outcome->isSplit());
+        self::assertSame(['cc@example.com'], self::jsonBody($this->mock->last())['cc'] ?? null);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->client($this->profile(split: true))->messages()->sendToRecipients($base, ['a@example.com', 'b@example.com']);
     }
 
     #[Test]
     public function sendToEachAppliesProfileDefaultsToEveryMessage(): void
     {
-        $this->mock->json(200, []);
+        $this->mock->json(200, ['data' => []]);
         $profile = new Profile('default', self::API_KEY, defaults: new ProfileDefaults(fromEmail: 'noreply@example.com', tags: ['bulk']));
 
         $this->client($profile)->messages()->sendToEach(new SendRequest(subject: 'S'), ['a@example.com']);

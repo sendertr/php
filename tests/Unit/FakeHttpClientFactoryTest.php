@@ -77,9 +77,9 @@ final class FakeHttpClientFactoryTest extends TestCase
         self::assertSame('msg_abc', $client->messages()->get('msg_abc')->id);
         self::assertSame([], $client->messages()->list()->items());
         self::assertSame([], $client->campaigns()->list()->all());
-        self::assertSame(201, $client->lists()->create(['name' => 'x'])->statusCode);
-        self::assertSame(200, $client->templates()->activate('k', 2)->statusCode);
-        self::assertSame([], $client->account()->me()->payload);
+        self::assertSame('x', $client->lists()->create('x')->name);
+        self::assertSame(2, $client->templates()->activate('k1', 2)->activeVersion);
+        self::assertSame('Fake account', $client->account()->me()->name);
     }
 
     #[Test]
@@ -96,15 +96,15 @@ final class FakeHttpClientFactoryTest extends TestCase
     #[Test]
     public function itServesQueuedResponsesInOrderAndPerProfile(): void
     {
-        $this->fake->queueResponse(200, ['plan' => 'shared-1']);
-        $this->fake->queueResponse(200, ['plan' => 'marketing'], profile: 'marketing');
-        $this->fake->queueResponse(200, ['plan' => 'shared-2']);
+        $this->fake->queueResponse(200, ['data' => ['account' => ['name' => 'shared-1']]]);
+        $this->fake->queueResponse(200, ['data' => ['account' => ['name' => 'marketing']]], profile: 'marketing');
+        $this->fake->queueResponse(200, ['data' => ['account' => ['name' => 'shared-2']]]);
         $this->fake->queueError(422, 'validation_failed', 'Geçersiz', ['errors' => ['email' => ['Hatalı']]]);
         $this->fake->queueNetworkError('Connection reset');
 
-        self::assertSame(['plan' => 'marketing'], $this->registry->get('marketing')->account()->me()->payload);
-        self::assertSame(['plan' => 'shared-1'], $this->registry->get()->account()->me()->payload);
-        self::assertSame(['plan' => 'shared-2'], $this->registry->get('marketing')->account()->me()->payload);
+        self::assertSame('marketing', $this->registry->get('marketing')->account()->me()->name);
+        self::assertSame('shared-1', $this->registry->get()->account()->me()->name);
+        self::assertSame('shared-2', $this->registry->get('marketing')->account()->me()->name);
 
         try {
             $this->registry->get()->verify('x');
@@ -120,7 +120,7 @@ final class FakeHttpClientFactoryTest extends TestCase
             self::assertStringContainsString('Connection reset', $e->getMessage());
         }
 
-        self::assertSame([], $this->registry->get()->account()->me()->payload, 'Back to defaults once the queue is empty.');
+        self::assertSame('Fake account', $this->registry->get()->account()->me()->name, 'Back to defaults once the queue is empty.');
     }
 
     #[Test]
@@ -171,5 +171,39 @@ final class FakeHttpClientFactoryTest extends TestCase
 
         $this->expectException(AssertionFailedError::class);
         $this->fake->assertSentCount(3);
+    }
+
+    /**
+     * Every implemented operation works against the fake's default responses,
+     * so framework packages can exercise any SDK call without queuing.
+     *
+     * @return iterable<string, array{\Closure(\SenderTR\Client): mixed, string, string}>
+     */
+    public static function operations(): iterable
+    {
+        foreach (\SenderTR\Tests\Resource\OperationsTest::operations() as $name => $operation) {
+            yield $name => [$operation[0], $operation[6], $name];
+        }
+    }
+
+    /**
+     * @param \Closure(\SenderTR\Client): mixed $call
+     */
+    #[Test]
+    #[\PHPUnit\Framework\Attributes\DataProvider('operations')]
+    public function everyOperationHasAWorkingDefaultResponse(\Closure $call, string $type, string $name): void
+    {
+        if ($name === 'GET /suppressions/{email}') {
+            $this->expectException(\SenderTR\Exception\NotFoundException::class);
+        }
+
+        $result = $call($this->registry->get());
+
+        if ($type === 'list') {
+            self::assertIsArray($result);
+        } elseif (class_exists($type)) {
+            self::assertInstanceOf($type, $result);
+        }
+        self::assertCount(1, $this->fake->requests());
     }
 }

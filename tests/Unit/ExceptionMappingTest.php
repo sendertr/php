@@ -37,6 +37,7 @@ final class ExceptionMappingTest extends SdkTestCase
         yield '404' => [404, 'not_found', NotFoundException::class];
         yield '409' => [409, 'not_cancellable', ConflictException::class];
         yield '409 idempotency_key_reused' => [409, 'idempotency_key_reused', IdempotencyKeyReusedException::class];
+        yield '409 idempotency_in_progress' => [409, 'idempotency_in_progress', \SenderTR\Exception\IdempotencyInProgressException::class];
         yield '422' => [422, 'validation_failed', ValidationException::class];
         yield '429' => [429, 'rate_limited', RateLimitException::class];
         yield '500' => [500, 'server_error', ServerException::class];
@@ -239,6 +240,31 @@ final class ExceptionMappingTest extends SdkTestCase
             self::assertStringNotContainsString(self::API_KEY, var_export($e, true));
             self::assertStringNotContainsString(self::API_KEY, print_r($e, true));
             self::assertStringNotContainsString(self::API_KEY, (string) $e);
+        }
+    }
+
+    #[Test]
+    public function codeSpecificErrorFieldsAreKeptAsDetails(): void
+    {
+        $this->mock->json(403, ['error' => 'domain_not_allowed', 'message' => 'Alan adı yetkisiz', 'allowed_domains' => ['example.com']]);
+        $this->mock->json(402, ['error' => 'insufficient_credit', 'message' => 'Kredi yok', 'required' => 100, 'balance' => 20]);
+        $this->mock->json(429, ['error' => 'daily_limit_exceeded', 'message' => 'Limit', 'limit' => 1000, 'used' => 1000], ['Retry-After' => '30']);
+
+        $client = $this->client();
+        foreach ([
+            [static fn() => $client->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S')), ['allowed_domains' => ['example.com']]],
+            [static fn() => $client->verifyBulk(['a@example.com']), ['required' => 100, 'balance' => 20]],
+            [static fn() => $client->account()->me(), ['limit' => 1000, 'used' => 1000]],
+        ] as [$call, $details]) {
+            try {
+                $call();
+                self::fail('An exception was expected.');
+            } catch (SenderTRException $e) {
+                self::assertSame($details, $e->details);
+                if ($e instanceof RateLimitException) {
+                    self::assertSame(30, $e->retryAfter, 'The Retry-After header is used when the body has no retry_after.');
+                }
+            }
         }
     }
 }
