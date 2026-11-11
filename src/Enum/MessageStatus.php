@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Message.status` (OpenAPI spec v1.1.0).
+ * Values of `Message.status` and of the `status` filter of GET /messages (OpenAPI spec v1.3.0).
  */
 enum MessageStatus: string
 {
@@ -16,6 +16,7 @@ enum MessageStatus: string
     case Deferred = 'deferred';
     case Bounced = 'bounced';
     case Failed = 'failed';
+    case Rejected = 'rejected';
     case Expired = 'expired';
     case Cancelled = 'cancelled';
     case Complained = 'complained';

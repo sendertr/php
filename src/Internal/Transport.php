@@ -12,6 +12,8 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use SenderTR\Client;
+use SenderTR\Exception\IdempotencyInProgressException;
+use SenderTR\Exception\RateLimitException;
 use SenderTR\Exception\SenderTRException;
 use SenderTR\Exception\TransportException;
 use SenderTR\Http\Sleeper;
@@ -23,9 +25,11 @@ use SenderTR\Profile;
  *
  * Retry rules (spec §9.3):
  *  - retries are disabled unless the profile's retry.max_attempts is above 1;
- *  - 429 is retried for every operation, waiting `retry_after` seconds;
+ *  - 429 is retried for every operation, waiting `retry_after` seconds (body
+ *    field, else the Retry-After header);
  *  - 5xx and network errors are retried only for GET requests and for
- *    requests that carry an Idempotency-Key (POST /send, POST /send/batch).
+ *    requests that carry an Idempotency-Key (POST /send, POST /send/batch);
+ *  - 409 idempotency_in_progress is retried (same key) with backoff.
  *
  * No function in this class takes the profile, the API key or a PSR-7 request
  * as an argument, so neither can end up in a stack trace.
@@ -37,6 +41,8 @@ final class Transport
     public const string REQUEST_ID_HEADER = 'X-Request-Id';
     public const string IDEMPOTENCY_HEADER = 'Idempotency-Key';
     public const string API_KEY_HEADER = 'X-Api-Key';
+    public const string RETRY_AFTER_HEADER = 'Retry-After';
+    public const string REPLAYED_HEADER = 'Idempotent-Replayed';
 
     /** Base delay of the exponential backoff, in seconds. */
     public const float BACKOFF_BASE = 0.5;
@@ -160,7 +166,7 @@ final class Transport
                     );
                 }
 
-                return new ApiResponse($status, $payload, $requestId);
+                return new ApiResponse($status, $payload, $requestId, $response->getHeaderLine(self::REPLAYED_HEADER) === 'true');
             }
 
             try {
@@ -169,15 +175,26 @@ final class Transport
                 $payload = null;
             }
 
-            $exception = ErrorMapper::map($status, $payload, $requestId);
+            $exception = ErrorMapper::map(
+                $status,
+                $payload,
+                $requestId,
+                ErrorMapper::retryAfterHeader($response->getHeaderLine(self::RETRY_AFTER_HEADER)),
+            );
 
-            if ($canRetry && $status === 429) {
-                $retryAfter = ErrorMapper::retryAfter(\is_array($payload) ? $payload : []);
+            if ($canRetry && $exception instanceof RateLimitException) {
+                $retryAfter = $exception->retryAfter;
                 if ($retryAfter === null || $retryAfter <= self::MAX_RETRY_AFTER) {
                     $this->wait($retryAfter ?? $this->backoff($attempt), $method, $path, $attempt, $status, 'rate limited');
 
                     continue;
                 }
+            }
+
+            if ($canRetry && $idempotencyKey !== null && $exception instanceof IdempotencyInProgressException) {
+                $this->wait($this->backoff($attempt), $method, $path, $attempt, $status, 'idempotent request in progress');
+
+                continue;
             }
 
             if ($canRetry && $retryUnsafe && $status >= 500 && $status <= 599) {

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace SenderTR\Response;
 
 /**
- * The decoded payload of an operation whose response the OpenAPI spec does not
- * describe. Field names are not guessed: read them from `payload` (or with
- * get()) as the API returns them.
+ * The raw decoded payload of a response, with its status and request id.
+ * Page::result() returns it for each page of a list, for fields that the
+ * typed items do not carry (for example `meta.retention_months` of
+ * GET /messages).
  */
 final readonly class Result
 {

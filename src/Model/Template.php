@@ -4,47 +4,58 @@ declare(strict_types=1);
 
 namespace SenderTR\Model;
 
-use SenderTR\Exception\InvalidArgumentException;
+use SenderTR\Internal\Data;
 
 /**
- * Request body for template operations (the `Template` schema). Template
- * responses are returned as SenderTR\Response\Result, because the spec
- * documents no response schema for them.
+ * A transactional template with its active version and version list (the `Template` schema).
+ * Returned by POST /templates, GET/PUT /templates/{key} and POST /templates/{key}/activate/{version}.
  */
 final readonly class Template
 {
     /**
-     * @param list<array<string, mixed>>|null $versions
+     * @param list<TemplateVariable> $variables
+     * @param list<TemplateVersion>  $versions
+     * @param array<string, mixed>   $raw       the decoded payload, as the API returned it
      */
     public function __construct(
         public ?string $key = null,
         public ?string $name = null,
+        public ?int $activeVersion = null,
         public ?string $subject = null,
         public ?string $html = null,
         public ?string $text = null,
-        public ?int $activeVersion = null,
-        public ?array $versions = null,
-    ) {
-        if ($versions !== null && !array_is_list($versions)) {
-            throw new InvalidArgumentException('Template versions must be a list.');
-        }
-    }
+        public ?string $fromEmail = null,
+        public ?string $fromName = null,
+        public ?string $replyTo = null,
+        public array $variables = [],
+        public array $versions = [],
+        public ?\DateTimeImmutable $createdAt = null,
+        public ?\DateTimeImmutable $updatedAt = null,
+        public ?string $requestId = null,
+        public array $raw = [],
+    ) {}
 
     /**
-     * The wire-format (snake_case) body, omitting unset fields.
-     *
-     * @return array<string, mixed>
+     * @param array<mixed> $data
      */
-    public function toArray(): array
+    public static function fromArray(array $data, ?string $requestId = null): self
     {
-        return array_filter([
-            'key' => $this->key,
-            'name' => $this->name,
-            'active_version' => $this->activeVersion,
-            'subject' => $this->subject,
-            'html' => $this->html,
-            'text' => $this->text,
-            'versions' => $this->versions,
-        ], static fn(mixed $value): bool => $value !== null);
+        return new self(
+            key: Data::string($data, 'key'),
+            name: Data::string($data, 'name'),
+            activeVersion: Data::int($data, 'active_version'),
+            subject: Data::string($data, 'subject'),
+            html: Data::string($data, 'html'),
+            text: Data::string($data, 'text'),
+            fromEmail: Data::string($data, 'from_email'),
+            fromName: Data::string($data, 'from_name'),
+            replyTo: Data::string($data, 'reply_to'),
+            variables: Data::objects($data, 'variables', TemplateVariable::fromArray(...)),
+            versions: Data::objects($data, 'versions', TemplateVersion::fromArray(...)),
+            createdAt: Data::dateTime($data, 'created_at'),
+            updatedAt: Data::dateTime($data, 'updated_at'),
+            requestId: $requestId,
+            raw: Data::stringKeys($data),
+        );
     }
 }

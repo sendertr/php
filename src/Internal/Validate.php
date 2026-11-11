@@ -100,4 +100,103 @@ final class Validate
 
         return Data::stringKeys($values);
     }
+
+    /**
+     * @param array<mixed> $values
+     *
+     * @return list<int>
+     */
+    public static function intList(array $values, string $what): array
+    {
+        if (!array_is_list($values)) {
+            throw new InvalidArgumentException(\sprintf('%s must be a list of integers.', $what));
+        }
+
+        foreach ($values as $value) {
+            if (!\is_int($value)) {
+                throw new InvalidArgumentException(\sprintf('%s must be a list of integers.', $what));
+            }
+        }
+
+        /** @var list<int> $values */
+        return $values;
+    }
+
+    /**
+     * Rejects keys that the operation's request schema does not define.
+     *
+     * @param array<string, mixed> $values
+     * @param list<string>         $allowed
+     *
+     * @return array<string, mixed>
+     */
+    public static function onlyKeys(array $values, array $allowed, string $what): array
+    {
+        $unknown = array_diff(array_keys($values), $allowed);
+        if ($unknown !== []) {
+            throw new InvalidArgumentException(\sprintf(
+                '%s does not accept the field(s) %s; allowed: %s.',
+                $what,
+                implode(', ', $unknown),
+                implode(', ', $allowed),
+            ));
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    public static function count(array $values, int $min, int $max, string $what): void
+    {
+        $count = \count($values);
+        if ($count < $min || $count > $max) {
+            throw new InvalidArgumentException(\sprintf('%s needs %d to %d item(s), %d given.', $what, $min, $max, $count));
+        }
+    }
+
+    public static function perPage(?int $perPage, int $max): ?int
+    {
+        if ($perPage !== null && ($perPage < 1 || $perPage > $max)) {
+            throw new InvalidArgumentException(\sprintf('per_page must be between 1 and %d, %d given.', $max, $perPage));
+        }
+
+        return $perPage;
+    }
+
+    public static function page(?int $page): ?int
+    {
+        if ($page !== null && $page < 1) {
+            throw new InvalidArgumentException(\sprintf('page must be a positive integer, %d given.', $page));
+        }
+
+        return $page;
+    }
+
+    public static function date(\DateTimeInterface|string|null $value, string $name): ?string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+        if ($value !== null && $value !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            throw new InvalidArgumentException(\sprintf('%s must be a date in Y-m-d format, "%s" given.', $name, $value));
+        }
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Drops null values (unset optional fields) from a request body or query.
+     *
+     * @template T
+     *
+     * @param array<string, T|null> $values
+     *
+     * @return array<string, T>
+     */
+    public static function withoutNulls(array $values): array
+    {
+        return array_filter($values, static fn(mixed $value): bool => $value !== null);
+    }
 }

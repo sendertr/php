@@ -10,16 +10,23 @@ use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Log\LoggerInterface;
 use SenderTR\Http\Sleeper;
 use SenderTR\Http\SystemSleeper;
+use SenderTR\Internal\Data;
 use SenderTR\Internal\Transport;
+use SenderTR\Internal\Validate;
+use SenderTR\Model\ContentCheckRequest;
+use SenderTR\Model\ContentCheckResult;
+use SenderTR\Model\VerificationResult;
 use SenderTR\Resource\Account;
 use SenderTR\Resource\Campaigns;
 use SenderTR\Resource\Contacts;
+use SenderTR\Resource\Ecommerce;
 use SenderTR\Resource\Lists;
 use SenderTR\Resource\Messages;
+use SenderTR\Resource\Recipients;
 use SenderTR\Resource\Segments;
+use SenderTR\Resource\Suppressions;
 use SenderTR\Resource\Templates;
 use SenderTR\Resource\Webhooks;
-use SenderTR\Response\Result;
 
 /**
  * An immutable API client bound to one profile, with no global state.
@@ -30,6 +37,11 @@ use SenderTR\Response\Result;
 final class Client
 {
     public const string VERSION = '0.1.0';
+    /** The OpenAPI spec version (info.version) this SDK version implements. */
+    public const string API_SPEC_VERSION = '1.3.0';
+    public const int VERIFY_BULK_LIMIT = 100;
+
+    private const array CONTENT_CHECK_FIELDS = ['subject', 'html', 'text', 'from_email', 'from_name', 'reply_to', 'to'];
 
     private readonly Transport $transport;
     private readonly Messages $messages;
@@ -40,6 +52,9 @@ final class Client
     private readonly Lists $lists;
     private readonly Segments $segments;
     private readonly Campaigns $campaigns;
+    private readonly Suppressions $suppressions;
+    private readonly Recipients $recipients;
+    private readonly Ecommerce $ecommerce;
 
     public function __construct(
         #[\SensitiveParameter]
@@ -66,6 +81,9 @@ final class Client
         $this->lists = new Lists($this->transport);
         $this->segments = new Segments($this->transport);
         $this->campaigns = new Campaigns($this->transport);
+        $this->suppressions = new Suppressions($this->transport);
+        $this->recipients = new Recipients($this->transport);
+        $this->ecommerce = new Ecommerce($this->transport);
     }
 
     public function profile(): Profile
@@ -113,27 +131,67 @@ final class Client
         return $this->campaigns;
     }
 
-    /**
-     * POST /verify: verifies one e-mail address (costs 1 credit).
-     */
-    public function verify(string $email): Result
+    public function suppressions(): Suppressions
     {
-        $response = $this->transport->send('POST', '/verify', body: ['email' => $email]);
+        return $this->suppressions;
+    }
 
-        return new Result($response->payload, $response->status, $response->requestId);
+    public function recipients(): Recipients
+    {
+        return $this->recipients;
+    }
+
+    public function ecommerce(): Ecommerce
+    {
+        return $this->ecommerce;
     }
 
     /**
-     * POST /check/content: content pre-check (spam score, content review). The
-     * spec documents no request body; the payload is sent as given.
-     *
-     * @param array<string, mixed> $payload
+     * POST /verify: verifies one address (ability `verify`, 1 credit).
      */
-    public function checkContent(array $payload): Result
+    public function verify(string $email): VerificationResult
     {
-        $response = $this->transport->send('POST', '/check/content', body: $payload);
+        $response = $this->transport->send('POST', '/verify', body: ['email' => Validate::nonEmpty($email, 'The e-mail address')]);
 
-        return new Result($response->payload, $response->status, $response->requestId);
+        return VerificationResult::fromArray($response->object('POST /verify'), $response->requestId);
+    }
+
+    /**
+     * POST /verify/bulk: verifies up to 100 addresses (ability `verify`, 1
+     * credit per address, all charged up front).
+     *
+     * @param list<string> $emails
+     *
+     * @return list<VerificationResult>
+     */
+    public function verifyBulk(array $emails): array
+    {
+        $emails = Validate::stringList($emails, 'The e-mail addresses');
+        Validate::count($emails, 1, self::VERIFY_BULK_LIMIT, 'POST /verify/bulk');
+
+        $response = $this->transport->send('POST', '/verify/bulk', body: ['emails' => $emails]);
+
+        return Data::objects(
+            $response->object('POST /verify/bulk'),
+            'results',
+            static fn(array $item): VerificationResult => VerificationResult::fromArray($item, $response->requestId),
+        );
+    }
+
+    /**
+     * POST /check/content: checks a message against the sending rule set
+     * (ability `send`). Nothing is sent and no credit is used.
+     *
+     * @param ContentCheckRequest|array<string, mixed> $content
+     */
+    public function checkContent(ContentCheckRequest|array $content): ContentCheckResult
+    {
+        $body = $content instanceof ContentCheckRequest
+            ? $content->toArray()
+            : Validate::onlyKeys(Validate::map($content, 'The content'), self::CONTENT_CHECK_FIELDS, 'POST /check/content');
+        $response = $this->transport->send('POST', '/check/content', body: $body);
+
+        return ContentCheckResult::fromArray($response->object('POST /check/content'), $response->requestId);
     }
 
     /**

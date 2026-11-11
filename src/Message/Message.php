@@ -8,14 +8,13 @@ use SenderTR\Enum\MessageStatus;
 use SenderTR\Internal\Data;
 
 /**
- * A sent message and its event timeline (the `Message` schema).
- *
- * Timestamps the spec types as plain strings are kept as strings.
+ * A sent message and its event timeline (the `Message` schema). `events` is
+ * filled by GET /messages/{id}; list items have no events.
  */
 final readonly class Message
 {
     /**
-     * @param MessageStatus|null   $status   null when the API returns a value unknown to this SDK version (see $rawStatus)
+     * @param MessageStatus|null   $status    null when the API returns a value unknown to this SDK version (see $rawStatus)
      * @param list<string>         $tags
      * @param array<string, mixed> $metadata
      * @param list<MessageEvent>   $events
@@ -29,38 +28,32 @@ final readonly class Message
         public ?MessageStatus $status,
         public ?string $rawStatus,
         public ?string $priority,
-        public ?string $smtpCode,
+        public ?int $smtpCode,
         public ?string $smtpResponse,
         public ?string $bounceSide,
         public ?string $bounceReason,
         public ?string $bounceLabel,
         public array $tags,
         public array $metadata,
-        public ?string $sentAt,
-        public ?string $openedAt,
-        public ?string $clickedAt,
-        public ?string $expiresAt,
-        public ?string $createdAt,
+        public ?\DateTimeImmutable $sentAt,
+        public ?\DateTimeImmutable $openedAt,
+        public ?\DateTimeImmutable $clickedAt,
+        public ?\DateTimeImmutable $expiresAt,
+        public ?\DateTimeImmutable $createdAt,
         public array $events,
         public array $raw = [],
+        public ?string $from = null,
+        public ?string $error = null,
+        public ?\DateTimeImmutable $sendAt = null,
+        public ?string $requestId = null,
     ) {}
 
     /**
      * @param array<mixed> $data
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, ?string $requestId = null): self
     {
         $status = Data::string($data, 'status');
-
-        $events = [];
-        $rawEvents = $data['events'] ?? null;
-        if (\is_array($rawEvents)) {
-            foreach ($rawEvents as $event) {
-                if (\is_array($event)) {
-                    $events[] = MessageEvent::fromArray($event);
-                }
-            }
-        }
 
         return new self(
             id: Data::string($data, 'id'),
@@ -70,20 +63,24 @@ final readonly class Message
             status: $status === null ? null : MessageStatus::tryFrom($status),
             rawStatus: $status,
             priority: Data::string($data, 'priority'),
-            smtpCode: Data::string($data, 'smtp_code'),
+            smtpCode: Data::int($data, 'smtp_code'),
             smtpResponse: Data::string($data, 'smtp_response'),
             bounceSide: Data::string($data, 'bounce_side'),
             bounceReason: Data::string($data, 'bounce_reason'),
             bounceLabel: Data::string($data, 'bounce_label'),
             tags: Data::stringList($data, 'tags') ?? [],
             metadata: Data::map($data, 'metadata') ?? [],
-            sentAt: Data::string($data, 'sent_at'),
-            openedAt: Data::string($data, 'opened_at'),
-            clickedAt: Data::string($data, 'clicked_at'),
-            expiresAt: Data::string($data, 'expires_at'),
-            createdAt: Data::string($data, 'created_at'),
-            events: $events,
+            sentAt: Data::dateTime($data, 'sent_at'),
+            openedAt: Data::dateTime($data, 'opened_at'),
+            clickedAt: Data::dateTime($data, 'clicked_at'),
+            expiresAt: Data::dateTime($data, 'expires_at'),
+            createdAt: Data::dateTime($data, 'created_at'),
+            events: Data::objects($data, 'events', MessageEvent::fromArray(...)),
             raw: Data::stringKeys($data),
+            from: Data::string($data, 'from'),
+            error: Data::string($data, 'error'),
+            sendAt: Data::dateTime($data, 'send_at'),
+            requestId: $requestId,
         );
     }
 }

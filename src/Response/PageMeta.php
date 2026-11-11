@@ -7,7 +7,8 @@ namespace SenderTR\Response;
 use SenderTR\Internal\Data;
 
 /**
- * The `meta` object of the spec's Paginated schema.
+ * The `meta` object of paginated lists (the `PageMeta` schema). $from and $to
+ * are the 1-based positions of the first and last item of the page.
  */
 final readonly class PageMeta
 {
@@ -16,6 +17,8 @@ final readonly class PageMeta
         public ?int $perPage = null,
         public ?int $total = null,
         public ?int $lastPage = null,
+        public ?int $from = null,
+        public ?int $to = null,
     ) {}
 
     /**
@@ -28,6 +31,8 @@ final readonly class PageMeta
             perPage: Data::int($meta, 'per_page'),
             total: Data::int($meta, 'total'),
             lastPage: Data::int($meta, 'last_page'),
+            from: Data::int($meta, 'from'),
+            to: Data::int($meta, 'to'),
         );
     }
 

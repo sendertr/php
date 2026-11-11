@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace SenderTR\Resource;
 
 use SenderTR\Internal\Transport;
-use SenderTR\Response\Result;
+use SenderTR\Model\Account as AccountModel;
 
 /**
- * The account behind the API key: GET /me.
+ * The account behind the API key: GET /me. Needs no ability, so it doubles as
+ * a connection test.
  */
 final class Account
 {
@@ -18,12 +19,13 @@ final class Account
     public function __construct(private readonly Transport $transport) {}
 
     /**
-     * GET /me.
+     * GET /me: the account, its credit packages, verified sending domains and
+     * the key's abilities.
      */
-    public function me(): Result
+    public function me(): AccountModel
     {
         $response = $this->transport->get('/me');
 
-        return new Result($response->payload, $response->status, $response->requestId);
+        return AccountModel::fromArray($response->data('GET /me'), $response->requestId);
     }
 }

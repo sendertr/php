@@ -12,9 +12,10 @@ use SenderTR\Response\Result;
 /**
  * Builds Page objects for list operations.
  *
- * Spec v1.1.0 documents the Paginated `meta` (current_page, last_page, ...) but
- * no page parameter. Following pages are requested with the `page` query
- * parameter; this class is the only place that knows it.
+ * Following pages are requested with the `page` query parameter (spec v1.3.0
+ * `components.parameters.Page`) while `meta.current_page < meta.last_page`.
+ * A response without a pagination `meta` (GET /templates, GET /webhooks) is a
+ * single page.
  *
  * @internal
  */
@@ -46,7 +47,9 @@ final class Paginator
             $rawItems = $payload;
         } elseif (\is_array($payload) && isset($payload['data']) && \is_array($payload['data'])) {
             $rawItems = $payload['data'];
-            $meta = isset($payload['meta']) && \is_array($payload['meta']) ? PageMeta::fromArray($payload['meta']) : null;
+            $meta = isset($payload['meta']) && \is_array($payload['meta']) && \array_key_exists('current_page', $payload['meta'])
+                ? PageMeta::fromArray($payload['meta'])
+                : null;
         }
 
         $items = [];

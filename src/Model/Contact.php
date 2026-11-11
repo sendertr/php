@@ -4,74 +4,75 @@ declare(strict_types=1);
 
 namespace SenderTR\Model;
 
-use SenderTR\Enum\ConsentStatus;
-use SenderTR\Exception\InvalidArgumentException;
-use SenderTR\Internal\Json;
-use SenderTR\Internal\Validate;
+use SenderTR\Internal\Data;
 
 /**
- * Request body for contact operations (the `Contact` schema). Contact
- * responses are returned as SenderTR\Response\Result, because the spec
- * documents no response schema for them.
+ * A contact (the `Contact` schema). $status is one of the
+ * SenderTR\Enum\ContactStatus values, $consentStatus one of
+ * SenderTR\Enum\ConsentStatus.
  */
 final readonly class Contact
 {
-    /** @var array<string, mixed>|null */
-    public ?array $customFields;
-    /** @var list<int>|null */
-    public ?array $listIds;
-
     /**
-     * @param array<string, mixed>|null $customFields
-     * @param list<int>|null            $listIds
+     * @param array<string, mixed> $customFields
+     * @param list<ListRef>        $lists
+     * @param bool|null            $created      for POST /contacts: true when the contact was created (201), false when an
+     *                                           existing contact was updated (200); null otherwise
+     * @param array<string, mixed> $raw          the decoded payload, as the API returned it
      */
     public function __construct(
+        public ?int $id = null,
         public ?string $email = null,
         public ?string $firstName = null,
         public ?string $lastName = null,
         public ?string $phone = null,
         public ?string $city = null,
-        ?array $customFields = null,
-        ?array $listIds = null,
-        public ?ConsentStatus $consentStatus = null,
+        public ?string $status = null,
+        public ?string $source = null,
+        public array $customFields = [],
+        public ?int $engagementScore = null,
+        public ?string $verificationStatus = null,
+        public ?string $optInStatus = null,
+        public ?string $consentStatus = null,
         public ?string $consentSource = null,
-        public ?string $consentAt = null,
+        public ?\DateTimeImmutable $consentAt = null,
         public ?string $consentRef = null,
-    ) {
-        $this->customFields = $customFields === null ? null : Validate::map($customFields, 'custom_fields');
-
-        if ($listIds !== null) {
-            if (!array_is_list($listIds)) {
-                throw new InvalidArgumentException('list_ids must be a list of integers.');
-            }
-            foreach ($listIds as $id) {
-                if (!\is_int($id)) {
-                    throw new InvalidArgumentException('list_ids must be a list of integers.');
-                }
-            }
-        }
-        $this->listIds = $listIds;
-    }
+        public ?\DateTimeImmutable $createdAt = null,
+        public ?\DateTimeImmutable $updatedAt = null,
+        public array $lists = [],
+        public ?bool $created = null,
+        public ?string $requestId = null,
+        public array $raw = [],
+    ) {}
 
     /**
-     * The wire-format (snake_case) body, omitting unset fields.
-     *
-     * @return array<string, mixed>
+     * @param array<mixed> $data
      */
-    public function toArray(): array
+    public static function fromArray(array $data, ?string $requestId = null, ?bool $created = null): self
     {
-        return array_filter([
-            'email' => $this->email,
-            'first_name' => $this->firstName,
-            'last_name' => $this->lastName,
-            'phone' => $this->phone,
-            'city' => $this->city,
-            'custom_fields' => $this->customFields === null ? null : Json::object($this->customFields),
-            'list_ids' => $this->listIds,
-            'consent_status' => $this->consentStatus?->value,
-            'consent_source' => $this->consentSource,
-            'consent_at' => $this->consentAt,
-            'consent_ref' => $this->consentRef,
-        ], static fn(mixed $value): bool => $value !== null);
+        return new self(
+            id: Data::int($data, 'id'),
+            email: Data::string($data, 'email'),
+            firstName: Data::string($data, 'first_name'),
+            lastName: Data::string($data, 'last_name'),
+            phone: Data::string($data, 'phone'),
+            city: Data::string($data, 'city'),
+            status: Data::string($data, 'status'),
+            source: Data::string($data, 'source'),
+            customFields: Data::map($data, 'custom_fields') ?? [],
+            engagementScore: Data::int($data, 'engagement_score'),
+            verificationStatus: Data::string($data, 'verification_status'),
+            optInStatus: Data::string($data, 'opt_in_status'),
+            consentStatus: Data::string($data, 'consent_status'),
+            consentSource: Data::string($data, 'consent_source'),
+            consentAt: Data::dateTime($data, 'consent_at'),
+            consentRef: Data::string($data, 'consent_ref'),
+            createdAt: Data::dateTime($data, 'created_at'),
+            updatedAt: Data::dateTime($data, 'updated_at'),
+            lists: Data::objects($data, 'lists', ListRef::fromArray(...)),
+            created: $created,
+            requestId: $requestId,
+            raw: Data::stringKeys($data),
+        );
     }
 }

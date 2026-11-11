@@ -6,6 +6,7 @@ namespace SenderTR\Internal;
 
 use SenderTR\Exception\AuthenticationException;
 use SenderTR\Exception\ConflictException;
+use SenderTR\Exception\IdempotencyInProgressException;
 use SenderTR\Exception\IdempotencyKeyReusedException;
 use SenderTR\Exception\InsufficientCreditException;
 use SenderTR\Exception\NotFoundException;
@@ -15,14 +16,17 @@ use SenderTR\Exception\ServerException;
 use SenderTR\Exception\ValidationException;
 
 /**
- * Maps an HTTP error status and the error envelope
- * `{error, message, errors?, retry_after?}` to an exception.
+ * Maps an HTTP error status and the error body (the spec's `Error` schema:
+ * `{error, message}` plus code-specific fields) to an exception.
  *
  * @internal
  */
 final class ErrorMapper
 {
-    public static function map(int $status, mixed $payload, ?string $requestId): SenderTRException
+    /**
+     * @param int|null $retryAfterHeader the Retry-After response header, used when the body has no `retry_after`
+     */
+    public static function map(int $status, mixed $payload, ?string $requestId, ?int $retryAfterHeader = null): SenderTRException
     {
         $body = \is_array($payload) ? $payload : [];
         $errorCode = Data::string($body, 'error');
@@ -30,19 +34,32 @@ final class ErrorMapper
         $message = $apiMessage !== null && $apiMessage !== ''
             ? $apiMessage
             : \sprintf('The SenderTR API returned HTTP %d%s.', $status, $errorCode !== null ? ' (' . $errorCode . ')' : '');
+        $details = self::details($body);
 
         return match (true) {
-            $status === 401, $status === 403 => new AuthenticationException($message, $errorCode, $status, $requestId),
-            $status === 402 => new InsufficientCreditException($message, $errorCode, $status, $requestId),
-            $status === 404 => new NotFoundException($message, $errorCode, $status, $requestId),
+            $status === 401, $status === 403 => new AuthenticationException($message, $errorCode, $status, $requestId, null, $details),
+            $status === 402 => new InsufficientCreditException($message, $errorCode, $status, $requestId, null, $details),
+            $status === 404 => new NotFoundException($message, $errorCode, $status, $requestId, null, $details),
             $status === 409 && $errorCode === IdempotencyKeyReusedException::ERROR_CODE
-                => new IdempotencyKeyReusedException($message, $errorCode, $status, $requestId),
-            $status === 409 => new ConflictException($message, $errorCode, $status, $requestId),
-            $status === 422 => new ValidationException($message, self::fieldErrors($body), $errorCode, $status, $requestId),
-            $status === 429 => new RateLimitException($message, self::retryAfter($body), $errorCode, $status, $requestId),
-            $status >= 500 && $status <= 599 => new ServerException($message, $errorCode, $status, $requestId),
-            default => new SenderTRException($message, $errorCode, $status, $requestId),
+                => new IdempotencyKeyReusedException($message, $errorCode, $status, $requestId, null, $details),
+            $status === 409 && $errorCode === IdempotencyInProgressException::ERROR_CODE
+                => new IdempotencyInProgressException($message, $errorCode, $status, $requestId, null, $details),
+            $status === 409 => new ConflictException($message, $errorCode, $status, $requestId, null, $details),
+            $status === 422 => new ValidationException($message, self::fieldErrors($body), $errorCode, $status, $requestId, $details),
+            $status === 429 => new RateLimitException($message, self::retryAfter($body) ?? $retryAfterHeader, $errorCode, $status, $requestId, $details),
+            $status >= 500 && $status <= 599 => new ServerException($message, $errorCode, $status, $requestId, null, $details),
+            default => new SenderTRException($message, $errorCode, $status, $requestId, null, $details),
         };
+    }
+
+    /**
+     * Parses a Retry-After header given in seconds (HTTP dates are ignored).
+     */
+    public static function retryAfterHeader(string $value): ?int
+    {
+        $value = trim($value);
+
+        return preg_match('/^\d{1,9}$/', $value) === 1 ? (int) $value : null;
     }
 
     /**
@@ -53,6 +70,19 @@ final class ErrorMapper
         $value = Data::int($body, 'retry_after');
 
         return $value !== null && $value >= 0 ? $value : null;
+    }
+
+    /**
+     * @param array<mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    private static function details(array $body): array
+    {
+        $details = Data::stringKeys($body);
+        unset($details['error'], $details['message'], $details['errors'], $details['retry_after']);
+
+        return $details;
     }
 
     /**

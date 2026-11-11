@@ -30,7 +30,7 @@ final readonly class Profile implements \JsonSerializable
     public RetryConfig $retry;
     public ProfileDefaults $defaults;
     public bool $splitRecipients;
-    /** Reserved for webhook signature verification, which spec v1.1.0 does not document yet. */
+    /** The webhook signing secret, used by SenderTR\Webhook\WebhookSignature::fromProfile(). */
     public ?string $webhookSecret;
 
     /**

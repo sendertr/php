@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace SenderTR\Message;
 
-use SenderTR\Response\Result;
-
 /**
  * The outcome of Messages::sendToRecipients() (the multiple-recipient rule):
- * either one POST /send response, or the POST /send/batch results of a split
- * send, one Result per chunk of at most 500 recipients.
+ * either one POST /send response, or the POST /send/batch responses of a
+ * split send, one per chunk of at most 500 recipients.
  */
 final readonly class SendOutcome
 {
     /**
-     * @param list<Result> $batches
+     * @param list<BatchResponse> $batches
      */
     private function __construct(
         public ?SendResponse $response,
@@ -27,7 +25,7 @@ final readonly class SendOutcome
     }
 
     /**
-     * @param list<Result> $batches
+     * @param list<BatchResponse> $batches
      */
     public static function split(array $batches): self
     {
@@ -40,5 +38,13 @@ final readonly class SendOutcome
     public function isSplit(): bool
     {
         return $this->response === null;
+    }
+
+    /**
+     * The number of rejected messages across every batch (0 for a single send).
+     */
+    public function rejectedCount(): int
+    {
+        return array_sum(array_map(static fn(BatchResponse $batch): int => $batch->rejected, $this->batches));
     }
 }

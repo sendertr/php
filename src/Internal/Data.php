@@ -47,6 +47,16 @@ final class Data
     /**
      * @param array<mixed> $data
      */
+    public static function float(array $data, string $key): ?float
+    {
+        $value = $data[$key] ?? null;
+
+        return \is_int($value) || \is_float($value) ? (float) $value : null;
+    }
+
+    /**
+     * @param array<mixed> $data
+     */
     public static function bool(array $data, string $key): ?bool
     {
         $value = $data[$key] ?? null;
@@ -75,6 +85,88 @@ final class Data
         }
 
         return $result;
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return list<int>|null
+     */
+    public static function intList(array $data, string $key): ?array
+    {
+        $value = $data[$key] ?? null;
+
+        if (!\is_array($value)) {
+            return null;
+        }
+
+        $result = [];
+        foreach ($value as $item) {
+            if (\is_int($item)) {
+                $result[] = $item;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The object items of a list field, each mapped with $map; non-object items are skipped.
+     *
+     * @template T
+     *
+     * @param array<mixed>                       $data
+     * @param \Closure(array<string, mixed>): T  $map
+     *
+     * @return list<T>
+     */
+    public static function objects(array $data, string $key, \Closure $map): array
+    {
+        $value = $data[$key] ?? null;
+
+        if (!\is_array($value)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($value as $item) {
+            if (\is_array($item)) {
+                $result[] = $map(self::stringKeys($item));
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * A nested object field mapped with $map, or null when absent.
+     *
+     * @template T
+     *
+     * @param array<mixed>                       $data
+     * @param \Closure(array<string, mixed>): T  $map
+     *
+     * @return T|null
+     */
+    public static function object(array $data, string $key, \Closure $map): mixed
+    {
+        $value = $data[$key] ?? null;
+
+        return \is_array($value) ? $map(self::stringKeys($value)) : null;
+    }
+
+    /**
+     * An object-or-list field kept as it is.
+     *
+     * @param array<mixed> $data
+     *
+     * @return array<mixed>|null
+     */
+    public static function array(array $data, string $key): ?array
+    {
+        $value = $data[$key] ?? null;
+
+        return \is_array($value) ? $value : null;
     }
 
     /**

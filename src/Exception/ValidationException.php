@@ -11,6 +11,7 @@ class ValidationException extends SenderTRException
 {
     /**
      * @param array<string, list<string>> $errors field name => messages
+     * @param array<string, mixed> $details
      */
     public function __construct(
         string $message,
@@ -18,8 +19,9 @@ class ValidationException extends SenderTRException
         ?string $errorCode = null,
         ?int $httpStatus = 422,
         ?string $requestId = null,
+        array $details = [],
     ) {
-        parent::__construct($message, $errorCode, $httpStatus, $requestId);
+        parent::__construct($message, $errorCode, $httpStatus, $requestId, null, $details);
     }
 
     /**

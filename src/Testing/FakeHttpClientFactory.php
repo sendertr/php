@@ -10,18 +10,23 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use SenderTR\Http\HttpClientFactory;
+use SenderTR\Internal\Data;
 use SenderTR\Profile;
 
 /**
  * An HttpClientFactory for tests: every client it creates records its requests
  * (per profile) and answers from a queue of responses, or with a default
- * response for documented endpoints. No request ever leaves the process.
+ * response for documented endpoints. Default responses follow the spec's
+ * response schemas and echo the request where that is natural (POST /send,
+ * POST /send/batch accept every message; created records echo their fields).
+ * GET /suppressions/{email} answers 404 not_suppressed. No request ever
+ * leaves the process.
  *
  * Framework packages build their user-facing fakes on it.
  *
  *     $fake = new FakeHttpClientFactory();
  *     $registry = new ClientRegistry($resolver, httpClientFactory: $fake);
- *     $fake->queueResponse(202, ['id' => 'msg_1', 'status' => 'queued']);
+ *     $fake->queueError(422, 'validation_failed', 'Geçersiz', ['errors' => ['to' => ['Geçersiz adres']]]);
  *     // ... code under test ...
  *     $fake->assertSent(fn (RecordedRequest $r) => $r->is('POST', '/send'));
  *
@@ -32,36 +37,57 @@ final class FakeHttpClientFactory implements HttpClientFactory
     private const string ANY_PROFILE = "\0any";
 
     /**
-     * Default status codes of the operations documented in spec v1.1.0,
-     * keyed by "METHOD path-pattern".
+     * Default status codes of the operations of spec v1.3.0 that this SDK
+     * implements, keyed by "METHOD path-pattern". Aliases (/email/send,
+     * /email/batch, /email/verify, /account) and POST /webhooks/ecommerce/{token}
+     * are not implemented and answer 404 here.
      */
-    private const array DEFAULT_STATUS = [
+    public const array DEFAULT_STATUS = [
         'POST /send' => 202,
         'POST /send/batch' => 200,
         'GET /messages' => 200,
         'GET /messages/{id}' => 200,
         'DELETE /messages/{id}' => 200,
+        'POST /recipients/forget' => 200,
         'GET /templates' => 200,
         'POST /templates' => 201,
         'GET /templates/{key}' => 200,
         'PUT /templates/{key}' => 200,
         'DELETE /templates/{key}' => 200,
         'POST /templates/{key}/activate/{version}' => 200,
-        'POST /verify' => 200,
         'POST /check/content' => 200,
+        'POST /verify' => 200,
+        'POST /verify/bulk' => 200,
         'GET /me' => 200,
+        'GET /suppressions' => 200,
+        'GET /suppressions/removal-requests' => 200,
+        'POST /suppressions/removal-requests' => 201,
+        'GET /suppressions/removal-requests/{id}' => 200,
+        'GET /suppressions/{email}' => 404,
         'GET /webhooks' => 200,
         'POST /webhooks' => 201,
+        'GET /webhooks/sample' => 200,
+        'DELETE /webhooks/{id}' => 204,
+        'POST /webhooks/ecommerce' => 200,
         'GET /contacts' => 200,
-        'POST /contacts' => 200,
+        'POST /contacts' => 201,
+        'POST /contacts/bulk' => 200,
+        'GET /contacts/{id}' => 200,
         'PUT /contacts/{id}' => 200,
         'DELETE /contacts/{id}' => 200,
         'GET /lists' => 200,
         'POST /lists' => 201,
+        'GET /lists/{id}' => 200,
+        'PUT /lists/{id}' => 200,
+        'DELETE /lists/{id}' => 200,
         'GET /segments' => 200,
+        'GET /segments/{id}' => 200,
         'GET /campaigns' => 200,
         'POST /campaigns' => 201,
+        'GET /campaigns/{id}' => 200,
     ];
+
+    private const string NOW = '2026-11-11T10:00:00+03:00';
 
     /** @var list<RecordedRequest> */
     private array $history = [];
@@ -231,7 +257,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
             throw new FakeNetworkException($queued, $request);
         }
 
-        $response = $queued ?? $this->defaultResponse($request->getMethod(), $path);
+        $response = $queued ?? $this->defaultResponse($request->getMethod(), $path, $request);
         if (!$response->hasHeader('X-Request-Id')) {
             $response = $response->withHeader('X-Request-Id', \sprintf('req_fake_%d', ++$this->sequence));
         }
@@ -250,7 +276,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
         return null;
     }
 
-    private function defaultResponse(string $method, string $path): ResponseInterface
+    private function defaultResponse(string $method, string $path, RequestInterface $request): ResponseInterface
     {
         $operation = self::operation(strtoupper($method), $path);
         if ($operation === null) {
@@ -258,27 +284,174 @@ final class FakeHttpClientFactory implements HttpClientFactory
         }
 
         $status = self::DEFAULT_STATUS[$operation];
+        $body = self::requestBody($request);
+        $segment = static fn(int $index): string => rawurldecode(explode('/', trim($path, '/'))[$index] ?? '');
+        $emptyPage = ['data' => [], 'meta' => ['current_page' => 1, 'per_page' => 25, 'total' => 0, 'last_page' => 1, 'from' => null, 'to' => null]];
 
         return match ($operation) {
-            'POST /send' => $this->json($status, [
-                'success' => true,
-                'id' => \sprintf('msg_fake_%d', ++$this->sequence),
-                'message_id' => \sprintf('<fake-%d@sendertr.test>', $this->sequence),
-                'status' => 'queued',
-                'priority' => 'normal',
-            ]),
+            'POST /send' => $this->json($status, $this->accepted($body)),
+            'POST /send/batch' => $this->json($status, $this->batch($body)),
+            'GET /messages', 'GET /suppressions', 'GET /suppressions/removal-requests', 'GET /contacts',
+            'GET /lists', 'GET /segments', 'GET /campaigns' => $this->json($status, $emptyPage),
+            'GET /templates' => $this->json($status, ['data' => [], 'meta' => ['total' => 0, 'limit' => 200]]),
+            'GET /webhooks' => $this->json($status, ['data' => []]),
             'GET /messages/{id}' => $this->json($status, [
-                'id' => rawurldecode(substr($path, \strlen('/messages/'))),
-                'status' => 'queued',
-                'events' => [],
+                'id' => $segment(1), 'message_id' => $segment(1), 'to' => 'recipient@example.com', 'status' => 'queued',
+                'priority' => 'normal', 'tags' => [], 'metadata' => null, 'created_at' => self::NOW, 'events' => [],
             ]),
-            'GET /messages', 'GET /templates', 'GET /webhooks', 'GET /contacts',
-            'GET /lists', 'GET /segments', 'GET /campaigns' => $this->json($status, [
-                'data' => [],
-                'meta' => ['current_page' => 1, 'per_page' => 0, 'total' => 0, 'last_page' => 1],
+            'DELETE /messages/{id}' => $this->json($status, ['success' => true, 'id' => $segment(1), 'message_id' => $segment(1), 'status' => 'cancelled']),
+            'POST /recipients/forget' => $this->json($status, [
+                'success' => true, 'email' => self::string($body, 'email'), 'deleted' => [], 'skipped_in_progress' => 0,
+                'suppressed' => false, 'retained' => ['suppression_list', 'traffic_logs_5651', 'sending_decisions', 'contacts'], 'message' => 'OK',
             ]),
+            'POST /templates', 'PUT /templates/{key}' => $this->json($status, ['data' => [
+                'key' => $operation === 'POST /templates' ? self::string($body, 'key') : $segment(1),
+                'active_version' => 1, 'variables' => [], 'versions' => [], 'created_at' => self::NOW, 'updated_at' => self::NOW,
+            ] + array_intersect_key($body, array_flip(['name', 'subject', 'html', 'text', 'from_email', 'from_name', 'reply_to']))]),
+            'GET /templates/{key}' => $this->json($status, ['data' => ['key' => $segment(1), 'active_version' => 1, 'variables' => [], 'versions' => []]]),
+            'POST /templates/{key}/activate/{version}' => $this->json($status, ['data' => [
+                'key' => $segment(1), 'active_version' => (int) $segment(3), 'variables' => [], 'versions' => [],
+            ]]),
+            'DELETE /templates/{key}' => $this->json($status, ['success' => true, 'deleted' => $segment(1)]),
+            'POST /check/content' => $this->json($status, [
+                'score' => 100, 'checks' => [], 'warnings' => [], 'suggestions' => [], 'security' => ['score' => 0, 'reasons' => []],
+                'sender_domain' => ['domain' => null, 'registered_at' => null, 'is_young' => false],
+                'would_block' => ['new_account' => false, 'established_account' => false, 'this_account' => false], 'filtre' => null, 'note' => '',
+            ]),
+            'POST /verify' => $this->json($status, self::verification(self::string($body, 'email'))),
+            'POST /verify/bulk' => $this->json($status, ['results' => array_map(
+                static fn(mixed $email): array => self::verification(\is_string($email) ? $email : ''),
+                \is_array($body['emails'] ?? null) ? $body['emails'] : [],
+            )]),
+            'GET /me' => $this->json($status, ['data' => [
+                'account' => ['id' => 1, 'name' => 'Fake account', 'status' => 'active'],
+                'credits' => ['balance' => 0, 'expires_at' => null, 'lots' => []], 'sending_domains' => [], 'abilities' => null,
+            ]]),
+            'GET /suppressions/{email}' => $this->json($status, ['error' => 'not_suppressed', 'message' => 'The address is not suppressed.']),
+            'POST /suppressions/removal-requests' => $this->json($status, ['data' => [
+                'id' => ++$this->sequence, 'email' => self::string($body, 'email'), 'status' => 'pending', 'suppression_reason' => null,
+                'note' => $body['note'] ?? null, 'decision_note' => null, 'created_at' => self::NOW, 'decided_at' => null,
+            ]]),
+            'GET /suppressions/removal-requests/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(2), 'status' => 'pending']]),
+            'POST /webhooks' => $this->json($status, ['data' => [
+                'id' => ++$this->sequence, 'url' => self::string($body, 'url'), 'events' => $body['events'] ?? [],
+                'is_active' => true, 'created_at' => self::NOW, 'secret' => str_repeat('0', 64),
+            ]]),
+            'GET /webhooks/sample' => $this->json($status, [[
+                'event' => self::queryValue($request, 'event') ?? 'delivered', 'id' => 'evt_fake', 'timestamp' => self::NOW,
+                'data' => ['source' => 'transactional', 'email' => 'recipient@example.com'],
+            ]]),
+            'DELETE /webhooks/{id}' => new Response($status),
+            'POST /webhooks/ecommerce' => $this->json($status, ['ok' => true, 'event' => self::string($body, 'event')]),
+            'POST /contacts', 'PUT /contacts/{id}' => $this->json($status, ['data' => [
+                'id' => $operation === 'POST /contacts' ? ++$this->sequence : (int) $segment(1), 'consent_status' => 'bilinmiyor', 'lists' => [],
+            ] + array_intersect_key($body, array_flip(['email', 'first_name', 'last_name', 'phone', 'city', 'status']))]),
+            'POST /contacts/bulk' => $this->json($status, [
+                'created' => \is_array($body['contacts'] ?? null) ? \count($body['contacts']) : 0, 'updated' => 0, 'failed' => 0, 'errors' => [],
+            ]),
+            'GET /contacts/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'consent_status' => 'bilinmiyor', 'lists' => []]]),
+            'DELETE /contacts/{id}', 'DELETE /lists/{id}' => $this->json($status, ['data' => ['deleted' => true, 'id' => (int) $segment(1)]]),
+            'POST /lists', 'PUT /lists/{id}' => $this->json($status, ['data' => [
+                'id' => $operation === 'POST /lists' ? ++$this->sequence : (int) $segment(1), 'is_tacir_list' => false, 'member_count' => 0,
+            ] + array_intersect_key($body, array_flip(['name', 'description', 'is_tacir_list']))]),
+            'GET /lists/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'is_tacir_list' => false, 'member_count' => 0]]),
+            'GET /segments/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'estimated_count' => 0]]),
+            'POST /campaigns' => $this->json($status, ['data' => [
+                'id' => ++$this->sequence, 'status' => 'draft', 'message_type' => $body['message_type'] ?? 'marketing',
+            ] + array_intersect_key($body, array_flip(['name', 'subject', 'from_email', 'from_name']))]),
+            'GET /campaigns/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'status' => 'draft']]),
             default => $this->json($status, new \stdClass()),
         };
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     *
+     * @return array<string, mixed>
+     */
+    private function accepted(array $message): array
+    {
+        $id = \sprintf('msg_fake_%d', ++$this->sequence);
+
+        return [
+            'success' => true,
+            'id' => $id,
+            'message_id' => \sprintf('fake-%d@sendertr.test', $this->sequence),
+            'status' => 'queued',
+            'priority' => \is_string($message['priority'] ?? null) ? $message['priority'] : 'normal',
+            'expires_at' => self::NOW,
+            'recipients' => [[
+                'email' => self::string($message, 'to'),
+                'role' => 'to',
+                'id' => $id,
+                'message_id' => \sprintf('fake-%d@sendertr.test', $this->sequence),
+                'status' => 'queued',
+            ]],
+        ];
+    }
+
+    /**
+     * Accepts every message of the batch.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>
+     */
+    private function batch(array $body): array
+    {
+        $messages = \is_array($body['messages'] ?? null) ? array_values($body['messages']) : [];
+        $results = [];
+        foreach ($messages as $index => $message) {
+            $accepted = $this->accepted(\is_array($message) ? Data::stringKeys($message) : []);
+            unset($accepted['recipients']);
+            $results[] = ['index' => $index] + $accepted;
+        }
+
+        return ['accepted' => \count($results), 'rejected' => 0, 'results' => $results];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function verification(string $email): array
+    {
+        return [
+            'email' => $email, 'result' => 'valid', 'score' => 100, 'mx_found' => true, 'smtp_check' => true, 'smtp_message' => '250 OK',
+            'is_disposable' => false, 'is_role_based' => false, 'is_catch_all' => false, 'is_spam_trap' => false,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function requestBody(RequestInterface $request): array
+    {
+        $stream = $request->getBody();
+        $body = (string) $stream;
+        if ($stream->isSeekable()) {
+            $stream->rewind();
+        }
+        $decoded = $body === '' ? null : json_decode($body, true);
+
+        return \is_array($decoded) ? Data::stringKeys($decoded) : [];
+    }
+
+    private static function queryValue(RequestInterface $request, string $name): ?string
+    {
+        parse_str($request->getUri()->getQuery(), $query);
+        $value = $query[$name] ?? null;
+
+        return \is_string($value) ? $value : null;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private static function string(array $data, string $key): string
+    {
+        $value = $data[$key] ?? null;
+
+        return \is_string($value) ? $value : '';
     }
 
     /**
