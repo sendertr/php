@@ -5,7 +5,8 @@ SenderTR işlemsel ve pazarlama e-posta API'si için çerçeveden bağımsız PH
 - PHP 8.3, 8.4 ve 8.5
 - Varsayılan HTTP istemcisi Guzzle; istenirse herhangi bir PSR-18 istemcisi (PSR-17 fabrikalarıyla) kullanılabilir
 - İsteğe bağlı PSR-3 günlükleyici
-- Yalnızca [OpenAPI belirtiminde](https://docs.sendertr.com/openapi.json) (v1.1.0) tanımlı 25 işlem; SMTP yok
+- [OpenAPI belirtimindeki](https://docs.sendertr.com/openapi.json) (OpenAPI 3.2.1, API sürümü 1.3.0) 42 işlem, tipli yanıt nesneleriyle; SMTP yok
+- Webhook imzası doğrulama (`X-SenderTR-Signature`)
 - Symfony, Laravel ya da WordPress bağımlılığı yok
 
 Bu paket, `sendertr/php-symfony`, `sendertr/php-laravel` ve `sendertr/php-wordpress` paketlerinin temelidir. Bu paketlerin dayandığı genel sözleşme [aşağıda](#genel-sözleşme-aşağı-akış-paketleri-için) ayrıntılı olarak anlatılıyor.
@@ -18,6 +19,7 @@ Bu paket, `sendertr/php-symfony`, `sendertr/php-laravel` ve `sendertr/php-wordpr
 - [Hızlı başlangıç](#hızlı-başlangıç)
 - [Profiller: dört kullanım seviyesi](#profiller-dört-kullanım-seviyesi)
 - [Kaynaklar (tüm işlemler)](#kaynaklar-tüm-işlemler)
+- [Webhook imzası doğrulama](#webhook-imzası-doğrulama)
 - [Hata yönetimi](#hata-yönetimi)
 - [Yeniden deneme ve idempotency](#yeniden-deneme-ve-idempotency)
 - [Genel sözleşme (aşağı akış paketleri için)](#genel-sözleşme-aşağı-akış-paketleri-için)
@@ -77,7 +79,7 @@ Bir **profil**, tek bir SenderTR API anahtarı ve onun ayarlarıdır (`SenderTR\
 | `defaults.track_opens`, `defaults.track_clicks` | bool | — | |
 | `defaults.priority` | `normal` \| `critical` | — | |
 | `split_recipients` | bool | `false` | Birden çok alıcılı iletiler alıcı başına ayrı gönderilsin mi ([kural](#çoklu-alıcı-kuralı)) |
-| `webhook_secret` | string | `null` | İleride webhook imza doğrulaması için ayrıldı; şu an kullanılmıyor |
+| `webhook_secret` | string | `null` | Webhook imza anahtarı; `WebhookSignature::fromProfile()` kullanır |
 
 Bilinmeyen üst düzey anahtarlar yok sayılır (çerçeveler kendi ayarlarını yanına koyabilsin diye); `defaults` altındaki bilinmeyen anahtarlar ise yazım hatası olarak `InvalidArgumentException` fırlatır.
 
@@ -189,39 +191,97 @@ $client = $registry->select(explicitProfile: $profileFromCall, messageProfile: $
 
 ## Kaynaklar (tüm işlemler)
 
-Her `Client` aşağıdaki kaynakları sunar. Belirtimde yanıt şeması tanımlanmamış işlemler alan adı tahmin edilmeden `SenderTR\Response\Result` (çözümlenmiş yük) döndürür; liste işlemleri `SenderTR\Response\Page` döndürür.
+Her `Client` aşağıdaki kaynakları sunar. Tüm yanıtlar belirtimdeki şemalara karşılık gelen salt okunur (`readonly`) nesnelerdir; liste işlemleri `SenderTR\Response\Page<T>` döndürür. İstek gövdeleri için hem tipli nesne (`SenderTR\Model\…Request`) hem de API biçiminde dizi kabul edilir; dizide belirtimde olmayan bir alan `InvalidArgumentException` fırlatır (yazım hatalarını yakalamak için).
+
+**Gönderim ve iletiler** (yetki `send`)
 
 | Yöntem | HTTP | Dönüş |
 |---|---|---|
 | `messages()->send(SendRequest, ?idempotencyKey)` | `POST /send` | `SendResponse` |
-| `messages()->sendBatch(list<SendRequest>, ?SendRequest $defaults, ?idempotencyKey)` | `POST /send/batch` (en çok 500) | `Result` |
-| `messages()->sendToEach(SendRequest $base, list<string> $recipients, ?idempotencyKey)` | `POST /send/batch`, 500'lük parçalar | `list<Result>` |
+| `messages()->sendBatch(list<SendRequest>, ?SendRequest $defaults, ?idempotencyKey)` | `POST /send/batch` (en çok 500) | `BatchResponse` |
+| `messages()->sendToEach(SendRequest $base, list<string> $recipients, ?idempotencyKey)` | `POST /send/batch`, 500'lük parçalar | `list<BatchResponse>` |
 | `messages()->sendToRecipients(SendRequest $base, list<string> $recipients, ?idempotencyKey)` | çoklu alıcı kuralı | `SendOutcome` |
-| `messages()->list(status, from, toDate, perPage ≤ 100)` | `GET /messages` | `Page<Message>` |
+| `messages()->list(status, from, toDate, perPage ≤ 100, page)` | `GET /messages` | `Page<Message>` |
 | `messages()->get(id)` | `GET /messages/{id}` | `Message` (olaylarıyla) |
-| `messages()->cancel(id)` | `DELETE /messages/{id}` | `Result` |
-| `templates()->list()` | `GET /templates` | `Page<array>` |
-| `templates()->create(Template\|array)` | `POST /templates` | `Result` |
-| `templates()->get(key)` | `GET /templates/{key}` | `Result` |
-| `templates()->newVersion(key, Template\|array)` | `PUT /templates/{key}` | `Result` |
-| `templates()->delete(key)` | `DELETE /templates/{key}` | `Result` |
-| `templates()->activate(key, version)` | `POST /templates/{key}/activate/{version}` | `Result` |
-| `verify(email)` | `POST /verify` (1 kredi) | `Result` |
-| `checkContent(array)` | `POST /check/content` | `Result` |
-| `account()->me()` | `GET /me` | `Result` |
-| `webhooks()->list()` | `GET /webhooks` | `Page<array>` |
-| `webhooks()->create(array)` | `POST /webhooks` | `Result` (secret yalnızca bu yanıtta bir kez döner) |
-| `contacts()->list()` | `GET /contacts` | `Page<array>` |
-| `contacts()->upsert(Contact\|array)` | `POST /contacts` | `Result` |
-| `contacts()->update(id, Contact\|array)` | `PUT /contacts/{id}` | `Result` |
-| `contacts()->delete(id)` | `DELETE /contacts/{id}` | `Result` |
-| `lists()->list()` | `GET /lists` | `Page<array>` |
-| `lists()->create(array)` | `POST /lists` | `Result` |
-| `segments()->list()` | `GET /segments` | `Page<array>` |
-| `campaigns()->list()` | `GET /campaigns` | `Page<array>` |
-| `campaigns()->createDraft(array)` | `POST /campaigns` | `Result` |
+| `messages()->cancel(id)` | `DELETE /messages/{id}` | `MessageCancellation` |
+| `recipients()->forget(email)` | `POST /recipients/forget` | `RecipientForgetResult` |
+| `checkContent(ContentCheckRequest\|array)` | `POST /check/content` (kredi düşmez) | `ContentCheckResult` |
+| `suppressions()->list(email, reason, since, perPage ≤ 500, page)` | `GET /suppressions` | `Page<Suppression>` |
+| `suppressions()->get(email)` | `GET /suppressions/{email}` (listede değilse 404) | `Suppression` |
+| `suppressions()->removalRequests(status, perPage ≤ 200, page)` | `GET /suppressions/removal-requests` | `Page<RemovalRequest>` |
+| `suppressions()->requestRemoval(email, ?note)` | `POST /suppressions/removal-requests` | `RemovalRequest` |
+| `suppressions()->removalRequest(id)` | `GET /suppressions/removal-requests/{id}` | `RemovalRequest` |
 
-Belirtimde istek gövdesi tanımlanmamış işlemler (`checkContent`, `webhooks()->create`, `lists()->create`, `campaigns()->createDraft`, `templates()->newVersion`, `contacts()->update`) verdiğiniz diziyi olduğu gibi JSON olarak gönderir. Ayrıntılar için [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
+**Şablonlar** (yetki `templates`)
+
+| Yöntem | HTTP | Dönüş |
+|---|---|---|
+| `templates()->list()` | `GET /templates` (sayfalanmaz, en çok 200) | `Page<TemplateSummary>` |
+| `templates()->create(TemplateRequest\|array)` | `POST /templates` | `Template` |
+| `templates()->get(key)` | `GET /templates/{key}` | `Template` |
+| `templates()->newVersion(key, TemplateRequest\|array)` | `PUT /templates/{key}` | `Template` |
+| `templates()->delete(key)` | `DELETE /templates/{key}` | `Deletion` |
+| `templates()->activate(key, version)` | `POST /templates/{key}/activate/{version}` | `Template` |
+
+**Doğrulama ve hesap**
+
+| Yöntem | HTTP | Dönüş |
+|---|---|---|
+| `verify(email)` | `POST /verify` (yetki `verify`, 1 kredi) | `VerificationResult` |
+| `verifyBulk(list<string>)` | `POST /verify/bulk` (en çok 100, adres başına 1 kredi) | `list<VerificationResult>` |
+| `account()->me()` | `GET /me` (yetki gerekmez; bağlantı testi) | `Account` |
+
+**Webhook'lar** (yetki `webhooks`; e-ticaret `contacts:write`)
+
+| Yöntem | HTTP | Dönüş |
+|---|---|---|
+| `webhooks()->list()` | `GET /webhooks` | `Page<WebhookSubscription>` |
+| `webhooks()->create(url, list<WebhookEventType\|string>)` | `POST /webhooks` | `WebhookSubscription` (`secret` yalnızca bu yanıtta bir kez döner) |
+| `webhooks()->sample(?event)` | `GET /webhooks/sample` | `WebhookEvent` |
+| `webhooks()->delete(id)` | `DELETE /webhooks/{id}` | `Deletion` |
+| `ecommerce()->track(EcommerceEvent\|array)` | `POST /webhooks/ecommerce` | `EcommerceResult` |
+
+**Pazarlama** (yetkiler `contacts:*`, `lists:*`, `segments:read`, `campaigns:*`)
+
+| Yöntem | HTTP | Dönüş |
+|---|---|---|
+| `contacts()->list(listId, status, search, perPage ≤ 100, page)` | `GET /contacts` | `Page<Contact>` |
+| `contacts()->get(id)` | `GET /contacts/{id}` | `Contact` |
+| `contacts()->upsert(ContactRequest\|array)` | `POST /contacts` | `Contact` (`created`: yeni mi, güncelleme mi) |
+| `contacts()->bulkUpsert(list<ContactRequest\|array>, list<int> $listIds)` | `POST /contacts/bulk` (en çok 1.000) | `ContactBulkResult` |
+| `contacts()->update(id, ContactRequest\|array)` | `PUT /contacts/{id}` | `Contact` |
+| `contacts()->delete(id)` | `DELETE /contacts/{id}` | `Deletion` |
+| `lists()->list(search, perPage ≤ 100, page)` | `GET /lists` | `Page<MailingList>` |
+| `lists()->get(id)` | `GET /lists/{id}` | `MailingList` |
+| `lists()->create(name, ?description, ?isTacirList)` | `POST /lists` | `MailingList` |
+| `lists()->update(id, array $alanlar)` | `PUT /lists/{id}` | `MailingList` |
+| `lists()->delete(id)` | `DELETE /lists/{id}` | `Deletion` |
+| `segments()->list(search, perPage ≤ 100, page)` | `GET /segments` | `Page<Segment>` |
+| `segments()->get(id)` | `GET /segments/{id}` (kurallarıyla) | `Segment` |
+| `campaigns()->list(status, search, perPage ≤ 100, page)` | `GET /campaigns` | `Page<Campaign>` |
+| `campaigns()->get(id)` | `GET /campaigns/{id}` (istatistikleriyle) | `Campaign` |
+| `campaigns()->createDraft(CampaignRequest\|array)` | `POST /campaigns` (yalnızca taslak; gönderim panelden onaylanır) | `Campaign` |
+
+Belirtimdeki takma ad uçları (`/email/send`, `/email/batch`, `/email/verify`, `/account`) ve mağaza platformları için anahtarı adreste taşıyan `POST /webhooks/ecommerce/{token}` SDK'da yoktur; asıl uçları kullanın.
+
+```php
+use SenderTR\Enum\ConsentSource;
+use SenderTR\Enum\ConsentStatus;
+use SenderTR\Model\ContactRequest;
+
+$contact = $client->contacts()->upsert(new ContactRequest(
+    email: 'ayse@example.com',
+    firstName: 'Ayşe',
+    lastName: 'Yılmaz',
+    listIds: [3],
+    consentStatus: ConsentStatus::Granted,
+    consentSource: ConsentSource::Form,
+    consentAt: new DateTimeImmutable(),
+));
+
+$contact->id;       // 42
+$contact->created;  // true: yeni kişi (201), false: var olan kişi güncellendi (200)
+```
 
 ### İleti oluşturma: `SendRequest`
 
@@ -255,7 +315,7 @@ $response = $client->messages()->send($request);
 ### Toplu gönderim
 
 ```php
-$result = $client->messages()->sendBatch(
+$batch = $client->messages()->sendBatch(
     [
         new SendRequest(to: 'a@example.com', variables: ['ad' => 'Ali']),
         new SendRequest(to: 'b@example.com', variables: ['ad' => 'Berna']),
@@ -263,10 +323,16 @@ $result = $client->messages()->sendBatch(
     defaults: new SendRequest(template: 'hosgeldin', fromEmail: 'merhaba@magaza.com.tr'),
 );
 
-$result->payload; // API'nin döndürdüğü ham yanıt (accepted / rejected / results[])
+$batch->accepted;   // kabul edilen ileti sayısı
+$batch->rejected;   // reddedilen ileti sayısı
+foreach ($batch->rejectedResults() as $result) {
+    // $result->index (istekteki sıra), $result->error, $result->message, $result->errors
+}
 ```
 
-500'den fazla ileti `InvalidArgumentException` fırlatır ve hiçbir istek gönderilmez. Profil varsayılanları `defaults` nesnesine eklenir; `$defaults` içindeki alanlar profil varsayılanlarını, iletideki alanlar ikisini de geçersiz kılar.
+API toplu istekte her iletiyi ayrı değerlendirir ve her zaman 200 döner; reddedilen iletiler istisna fırlatmaz, `BatchResponse::$results` içinde `success: false` olarak gelir. 500'den fazla ileti `InvalidArgumentException` fırlatır ve hiçbir istek gönderilmez. Profil varsayılanları `defaults` nesnesine eklenir; `$defaults` içindeki alanlar profil varsayılanlarını, iletideki alanlar ikisini de geçersiz kılar.
+
+Toplu gönderimde (`BatchMessage` şeması) **cc, bcc ve ek yoktur**; API böyle bir isteğin tamamını reddeder. SDK bunu istek göndermeden `InvalidArgumentException` ile bildirir. Bu alanları içeren iletileri `send()` ile tek tek gönderin.
 
 ### Alıcı başına gönderim: `sendToEach`
 
@@ -281,7 +347,8 @@ $results = $client->messages()->sendToEach(
 ```
 
 - Her parçanın kendi `Idempotency-Key`'i vardır: tek parça varsa anahtar olduğu gibi, birden çok parça varsa `bulten-2026-11-0`, `bulten-2026-11-1`, … kullanılır. Bir parça başarısız olursa çağrıyı **aynı anahtarla** tekrarlayın; gönderilmiş parçalar API tarafından yinelenmez. Türetilen anahtar 128 karakteri aşarsa istek göndermeden `InvalidArgumentException` fırlatılır.
-- **Dikkat (cc/bcc):** temel istek değiştirilmeden kopyalanır. Temel istekte `cc` ya da `bcc` varsa, bu adresler **her To alıcısı için bir kopya** alır (100 alıcı → `bcc` adresine 100 ileti). Gerekmiyorsa `cc`/`bcc` alanlarını boş bırakın.
+- **cc, bcc ve ekler:** `/send/batch` bunları desteklemediği için temel istekte `cc`, `bcc` ya da `attachments` varsa `sendToEach()` istek göndermeden `InvalidArgumentException` fırlatır. Her alıcıya ek ya da kopya gerekiyorsa alıcı başına `send()` çağırın.
+- Dönüş: parça başına bir `BatchResponse`; reddedilen iletileri `rejectedResults()` ile kontrol edin.
 
 ### Sayfalama: `Page<T>`
 
@@ -289,7 +356,7 @@ $results = $client->messages()->sendToEach(
 $page = $client->messages()->list(status: MessageStatus::Bounced, from: '2026-11-01', perPage: 100);
 
 $page->items();      // yalnızca bu sayfa
-$page->meta();       // PageMeta: currentPage, perPage, total, lastPage
+$page->meta();       // PageMeta: currentPage, perPage, total, lastPage, from, to
 $page->nextPage();   // sonraki sayfa ya da null
 
 foreach ($page as $message) {   // tüm sayfalar, tembel: sonraki sayfa yalnızca sıra ona gelince istenir
@@ -297,18 +364,50 @@ foreach ($page as $message) {   // tüm sayfalar, tembel: sonraki sayfa yalnızc
 }
 ```
 
-Sonraki sayfalar `page` sorgu parametresiyle istenir (belirtimde yazılı değil; bkz. OPEN_QUESTIONS.md). `meta` yoksa yanıt tek sayfa sayılır.
+Sonraki sayfalar belirtimdeki `page` sorgu parametresiyle istenir; başlangıç sayfasını `page:` argümanıyla verebilirsiniz. Sayfalama `meta` nesnesi olmayan listeler (`GET /templates`, `GET /webhooks`) tek sayfadır. Öğelerin taşımadığı ek alanlar (ör. `GET /messages` yanıtındaki `meta.retention_months`) her sayfanın `result()` nesnesinde durur.
 
 ### Tipli yanıtlar
 
-- `SendResponse`: `success`, `id`, `messageId`, `status`, `priority`, `expiresAt`, `requestId`, `raw`
-- `Message`: `status` (`MessageStatus` enum), `events` (`list<MessageEvent>`, `event` alanı `MessageEventType` enum), SMTP ve geri dönme alanları, `raw`
-- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus` (`onay`, `ret`, `bilinmiyor`). SDK'nın bilmediği yeni bir değer gelirse enum alanı `null` olur, ham değer `rawStatus` / `rawEvent` alanında korunur.
-- `Result`: `payload`, `statusCode`, `requestId`, `get($anahtar)`, `has($anahtar)`, `toArray()`
+- Yanıt nesneleri `SenderTR\Message` (`SendResponse`, `SendRecipient`, `BatchResponse`, `BatchResult`, `Message`, `MessageEvent`, `MessageCancellation`, `RecipientForgetResult`), `SenderTR\Model` (`Template`, `TemplateSummary`, `ContentCheckResult`, `VerificationResult`, `Account`, `Suppression`, `RemovalRequest`, `WebhookSubscription`, `Contact`, `ContactBulkResult`, `MailingList`, `Segment`, `Campaign`, `EcommerceResult`, `Deletion` …) ve `SenderTR\Webhook` (`WebhookEvent`) ad alanlarındadır.
+- Alan adları belirtimdeki adların camelCase hâlidir (`message_id` → `messageId`). Belirtimde `date-time` olan alanlar `DateTimeImmutable` olarak gelir; ayrıştırılamayan tarih `null` olur.
+- Doğrudan bir işlemden dönen her nesnede `requestId` (`X-Request-Id`) ve API'nin döndürdüğü ham yük `raw` bulunur. Liste öğelerinde `requestId` boştur; sayfanın kimliği `Page::result()->requestId` alanındadır.
+- `SendResponse::$recipients`: `to`, her `cc` ve her `bcc` ayrı ileti ve ayrı kredidir; her alıcının kimliği ve durumu (`queued` / `skipped` + `reason`) buradadır. `SendResponse::$replayed` ve `BatchResponse::$replayed`, yanıtın aynı `Idempotency-Key` ile verilmiş önceki yanıtın tekrarı olduğunu gösterir (yeni ileti oluşmadı).
+- `Message::$status` ve `MessageEvent::$event` enum'dur; SDK'nın bilmediği yeni bir değer gelirse enum alanı `null` olur, ham değer `rawStatus` / `rawEvent` alanında korunur. Diğer nesnelerdeki durum alanları string'dir; karşılaştırma için `SenderTR\Enum` altındaki enum'ları kullanın (`SuppressionReason::tryFrom($s->reason)`).
+- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus` (`onay`, `ret`, `bilinmiyor`), `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
+- `ecommerce()->track()` bazı hataları (ör. `contact_limit_reached`) 202 ve `ok: false` ile alır, çünkü mağaza platformları 4xx/5xx yanıtlarını yeniden dener; `EcommerceResult::$ok` ve `$error` alanlarını kontrol edin.
+
+## Webhook imzası doğrulama
+
+SenderTR, abone olduğunuz olaylarda sunucunuza `X-SenderTR-Signature: t=<unix>,v1=<hex>` başlığıyla istek gönderir; `v1 = HMAC-SHA256(t + "." + ham gövde, secret)`. `SenderTR\Webhook\WebhookSignature` imzayı sabit zamanlı karşılaştırmayla doğrular ve zaman damgası 5 dakikadan (ayarlanabilir) eski ya da ileri olan istekleri reddeder.
+
+```php
+use SenderTR\Exception\WebhookSignatureException;
+use SenderTR\Webhook\WebhookSignature;
+
+// secret: webhooks()->create() yanıtında bir kez döner; profilde `webhook_secret` olarak saklayın.
+$verifier = WebhookSignature::fromProfile($registry->get('default')->profile());
+
+$rawBody = file_get_contents('php://input');   // JSON çözmeden önceki ham gövde
+try {
+    $event = $verifier->parseEvent($rawBody, $_SERVER['HTTP_X_SENDERTR_SIGNATURE'] ?? null);
+} catch (WebhookSignatureException) {
+    http_response_code(400);
+    exit;
+}
+
+// $event->id (evt_…) yeniden denemelerde aynıdır: daha önce işlediyseniz yok sayın.
+// $event->event: delivered, bounced, opened, clicked, unsubscribed, complained, expired, deferred, failed
+// $event->data: WebhookEventData (email, messageId, bounceType, bounceReason, url, …)
+http_response_code(200);   // hızlıca 2xx dönün, işi kuyrukta yapın
+```
+
+- Kullanımdan kaldırılmış `X-Webhook-Signature` başlığı (zaman damgasız) kabul edilmez.
+- `WebhookSignature::sign($secret, $govde, $zaman)` kendi uç noktanızı test etmek için geçerli bir başlık üretir; `webhooks()->sample($olay)` her olay türü için örnek gövde döner.
+- Abonelik `410` yanıtında hemen, 5 ardışık başarısız teslimattan sonra otomatik kapanır (API davranışı).
 
 ## Hata yönetimi
 
-Tüm istisnalar `SenderTR\Exception\ExceptionInterface`'i uygular. API hataları `SenderTRException` sınıfından türer ve şunları taşır: `errorCode` (hata zarfındaki `error`), `httpStatus` ve `requestId` (`X-Request-Id` başlığı; destek taleplerinde paylaşın).
+Tüm istisnalar `SenderTR\Exception\ExceptionInterface`'i uygular. API hataları `SenderTRException` sınıfından türer ve şunları taşır: `errorCode` (hata gövdesindeki `error`), `httpStatus`, `requestId` (`X-Request-Id` başlığı; destek taleplerinde paylaşın) ve `details`: koda özgü ek alanlar (ör. `insufficient_scope` için `required_ability`, `domain_not_allowed` için `allowed_domains`, 402 için `required`/`balance`, günlük limit için `limit`/`used`).
 
 | İstisna | Ne zaman |
 |---|---|
@@ -317,6 +416,7 @@ Tüm istisnalar `SenderTR\Exception\ExceptionInterface`'i uygular. API hataları
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
 | `IdempotencyKeyReusedException` | 409 + `idempotency_key_reused` (`ConflictException`'dan türer) |
+| `IdempotencyInProgressException` | 409 + `idempotency_in_progress`: aynı anahtarlı istek hâlâ işleniyor (`ConflictException`'dan türer) |
 | `ValidationException` | 422; `errors` alan başına mesajlar |
 | `RateLimitException` | 429; `retryAfter` saniye |
 | `ServerException` | 5xx |
@@ -325,6 +425,7 @@ Tüm istisnalar `SenderTR\Exception\ExceptionInterface`'i uygular. API hataları
 | `ProfileNotFoundException` | bilinmeyen profil adı |
 | `MultipleRecipientsNotSupportedException` | istemci tarafı: `split_recipients` kapalıyken birden çok To alıcısı |
 | `InvalidArgumentException` | geçersiz argüman/yapılandırma/başlık; istek gönderilmeden |
+| `WebhookSignatureException` | gelen webhook isteğinin imzası eksik, bozuk, uyuşmuyor ya da süresi geçmiş |
 
 ```php
 use SenderTR\Exception\InsufficientCreditException;
@@ -339,7 +440,7 @@ try {
         // $alan: "to", $mesajlar: ["Geçerli bir adres girin."]
     }
 } catch (InsufficientCreditException $e) {
-    // kredi yükleyin
+    // kredi yükleyin; $e->details['balance'] ?? null
 } catch (RateLimitException $e) {
     sleep($e->retryAfter ?? 1);
 } catch (SenderTRException $e) {
@@ -351,7 +452,8 @@ try {
 
 Yeniden deneme **varsayılan olarak kapalıdır**. Profilde `retry.max_attempts` 1'den büyükse:
 
-- **429** her işlem için yeniden denenir; `retry_after` saniye kadar beklenir (yoksa üstel bekleme). 60 saniyeden uzun bir `retry_after` beklenmez, `RateLimitException` hemen fırlatılır.
+- **429** her işlem için yeniden denenir; gövdedeki `retry_after` (yoksa `Retry-After` başlığı) kadar beklenir, ikisi de yoksa üstel bekleme. 60 saniyeden uzun bir bekleme (ör. günlük limit) beklenmez, `RateLimitException` hemen fırlatılır.
+- **409 `idempotency_in_progress`** (aynı anahtarlı ilk istek hâlâ işleniyor) aynı anahtarla, üstel beklemeyle yeniden denenir.
 - **5xx ve ağ hataları** yalnızca `GET` istekleri ile `Idempotency-Key` taşıyan istekler (`POST /send`, `POST /send/batch`) için yeniden denenir. Diğer yazma işlemleri (`/verify`, `/contacts`, …) iki kez işlenmesin diye yeniden denenmez.
 - Bekleme: 0,5 sn, 1 sn, 2 sn, … en çok 8 sn.
 - Anahtar verilmemişse her mantıksal `send`/`sendBatch` çağrısı için bir `Idempotency-Key` (UUID v4) üretilir ve o çağrının tüm denemelerinde **aynen** gönderilir. Yeni bir çağrı yeni bir anahtar alır.
@@ -483,14 +585,14 @@ $outcome = $client->messages()->sendToRecipients($request, $toAddresses, $option
 Tüketiciler bu kuralı kendileri yazmamalı, `Messages::sendToRecipients()` çağırmalıdır:
 
 - Tek To alıcısı → `send()`; `SendOutcome::$response` dolu.
-- Birden çok alıcı ve profilde `split_recipients: true` → `sendToEach()`; `SendOutcome::$batches` dolu, `isSplit()` true.
+- Birden çok alıcı ve profilde `split_recipients: true` → `sendToEach()`; `SendOutcome::$batches` (`list<BatchResponse>`) dolu, `isSplit()` true, `rejectedCount()` reddedilen ileti sayısı. Bu yolda cc, bcc ve ek kullanılamaz (`InvalidArgumentException`).
 - Birden çok alıcı, `split_recipients` kapalı → `MultipleRecipientsNotSupportedException` (istek gönderilmez).
 
 ```php
 $outcome = $client->messages()->sendToRecipients($base, ['a@example.com', 'b@example.com']);
 
 if ($outcome->isSplit()) {
-    foreach ($outcome->batches as $batch) { /* $batch->payload */ }
+    foreach ($outcome->batches as $batch) { /* $batch->accepted, $batch->rejectedResults() */ }
 } else {
     $messageId = $outcome->response->id;
 }
@@ -517,7 +619,7 @@ $registry = new ClientRegistry(
 );
 
 // Sıradaki yanıtlar (sırayla; bir profile özel kuyruk önce kullanılır)
-$fake->queueResponse(202, ['id' => 'msg_1', 'status' => 'queued']);
+$fake->queueResponse(202, ['success' => true, 'id' => 'msg_1', 'status' => 'queued']);
 $fake->queueError(422, 'validation_failed', 'Geçersiz', ['errors' => ['to' => ['Hatalı adres']]]);
 $fake->queueNetworkError('Connection refused', profile: 'pazarlama');
 
@@ -532,12 +634,12 @@ $fake->requests('pazarlama');   // profil başına geçmiş
 $fake->lastRequest()?->header('Idempotency-Key');
 ```
 
-Kuyruk boşsa belgelenmiş uç noktalar için varsayılan yanıtlar döner (`POST /send` → `msg_fake_…` kimlikli 202, listeler → boş sayfa, diğerleri → belgelenen durum kodu ve `{}`); belgelenmemiş bir yol 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
+Kuyruk boşsa SDK'nın uyguladığı 42 işlemin her biri için belirtimdeki şemaya uygun bir varsayılan yanıt döner: `POST /send` → `msg_fake_…` kimlikli 202, `POST /send/batch` → her iletiyi kabul eden yanıt, listeler → boş sayfa, oluşturma işlemleri → gönderilen alanları yansıtan kayıt, `GET /suppressions/{email}` → 404 `not_suppressed`. Takma ad uçları ve belgelenmemiş yollar 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
 
 ## API anahtarı güvenliği
 
 - API anahtarı hiçbir zaman günlüğe yazılmaz (PSR-3 günlükleyiciye yalnızca yöntem, yol, durum, istek kimliği ve deneme sayısı gider), istisnalara konmaz.
-- `Profile`, `Client`, `ClientRegistry` ve `EnvProfileResolver` `var_dump()`/`print_r()` çıktısında anahtarı `[redacted]` gösterir; `json_encode($profile)` da maskelidir.
+- `Profile`, `Client`, `ClientRegistry` ve `EnvProfileResolver` `var_dump()`/`print_r()` çıktısında anahtarı `[redacted]` gösterir; `json_encode($profile)` da maskelidir. Webhook imza anahtarı da `WebhookSubscription` ve `WebhookSignature` dökümlerinde maskelenir.
 - Anahtar parametreleri `#[\SensitiveParameter]` ile işaretlidir.
 - İstisnalar istek başlığı ya da istek nesnesi taşımaz; yığın izlerinde fonksiyon argümanı bulunmaz. Ağ hatasında özgün PSR-18 istisnası (isteği referans aldığı için) zincirlenmez; sınıf adı `TransportException::$clientExceptionClass` alanında, mesajı istisna mesajında korunur.
 
@@ -559,6 +661,8 @@ make ci                # hepsi, tüm PHP sürümleriyle
 ```
 
 Her matris hücresi bağımlılıklarını kendi `.build/<php>-<deps>/` dizinine çözer, varsayılan `vendor/` dizinine dokunmaz. Composer önbelleği `sendertr-php-composer-cache` adlı Podman biriminde tutulur. Kapsam pcov ile toplanır ve raporlanır.
+
+**Belirtim güncellendiğinde:** `make spec-drift` haftalık iş akışında kırmızıya döner. Yeni belirtimi `resources/openapi/<info.version>.json` olarak kaydedip SHA-256'sını `.sha256` dosyasına yazın, `Makefile` içindeki `SPEC_VERSION` ile `Client::API_SPEC_VERSION` değerlerini güncelleyin ve `make test` çalıştırın. `tests/Unit/SpecConformanceTest.php` belirtimdeki her işlemin uygulandığını (ya da bilinçli olarak dışarıda bırakıldığını), her yanıt alanının DTO'da karşılığı olduğunu, enum değerlerini ve istek alanlarını denetler; SDK'nın geride kaldığı yeri gösterir.
 
 ## Lisans
 
