@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+/.github            export-ignore
+/tests              export-ignore
+/tools              export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/Containerfile      export-ignore
+/Makefile           export-ignore
+/phpstan.neon.dist  export-ignore
+/phpunit.xml.dist   export-ignore

@@ -1,0 +1,12 @@
+{
+    "name": "sendertr/php-tools-php-cs-fixer",
+    "description": "Isolated PHP-CS-Fixer installation for sendertr/php (kept out of the package's dependency matrix).",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "friendsofphp/php-cs-fixer": "^3.95"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
