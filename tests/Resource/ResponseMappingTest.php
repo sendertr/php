@@ -260,12 +260,19 @@ final class ResponseMappingTest extends SdkTestCase
 
         $client = $this->client();
         $suppression = $client->suppressions()->get('ayse@example.com');
-        $request = $client->suppressions()->requestRemoval('ayse@example.com');
+        $request = $client->suppressions()->requestRemoval('ayse@example.com', 'Adres sahibi doğruladı');
 
         self::assertSame('hard_bounce', $suppression->reason);
         self::assertSame('Kalıcı geri dönme', $suppression->reasonLabel);
         self::assertTrue($suppression->blocksTransactional);
         self::assertNull($suppression->expiresAt);
+        self::assertSame('sikayet', $suppression->source);
+        self::assertSame(\SenderTR\Enum\SuppressionSource::Complaint, \SenderTR\Enum\SuppressionSource::tryFrom($suppression->source));
+        self::assertSame('Şikâyet', $suppression->sourceLabel);
+        self::assertSame('marketing', $suppression->sourceStream);
+        self::assertSame(12, $suppression->sourceCampaignId);
+        self::assertNull($suppression->note);
+        self::assertNull($suppression->created);
         self::assertSame(31, $request->id);
         self::assertSame('pending', $request->status);
         self::assertSame('hard_bounce', $request->suppressionReason);
@@ -274,7 +281,7 @@ final class ResponseMappingTest extends SdkTestCase
         self::assertTrue($request->created);
 
         $this->mock->json(200, ['data' => Fixtures::removalRequest()]);
-        self::assertFalse($client->suppressions()->requestRemoval('ayse@example.com')->created, 'A pending request is returned with 200.');
+        self::assertFalse($client->suppressions()->requestRemoval('ayse@example.com', 'Adres sahibi doğruladı')->created, 'A pending request is returned with 200.');
     }
 
     #[Test]
@@ -396,5 +403,29 @@ final class ResponseMappingTest extends SdkTestCase
         self::assertTrue($order->order->countsAsRevenue);
         self::assertSame(12, $order->order->attributedCampaignId);
         self::assertSame('click', $order->order->attribution);
+    }
+
+    #[Test]
+    public function manualSuppressions(): void
+    {
+        $manual = ['reason' => 'manual', 'source' => 'api', 'source_label' => 'API', 'source_stream' => null, 'source_campaign_id' => null, 'note' => 'Hesap kapandı'] + Fixtures::suppression();
+        $this->mock->json(201, ['data' => $manual], ['X-Request-Id' => 'req_s']);
+        $this->mock->json(200, ['data' => Fixtures::suppression()]);
+        $this->mock->json(200, ['data' => ['email' => 'ayse@example.com', 'removed' => true]]);
+
+        $client = $this->client();
+        $created = $client->suppressions()->create('ayse@example.com', 'Hesap kapandı');
+        $existing = $client->suppressions()->create('ayse@example.com');
+        $removed = $client->suppressions()->delete('ayse@example.com');
+
+        self::assertTrue($created->created);
+        self::assertSame('manual', $created->reason);
+        self::assertSame('api', $created->source);
+        self::assertSame('Hesap kapandı', $created->note);
+        self::assertSame('req_s', $created->requestId);
+        self::assertFalse($existing->created, 'An already suppressed address is returned with 200.');
+        self::assertSame('hard_bounce', $existing->reason, 'A weightier existing suppression is not overwritten.');
+        self::assertTrue($removed->removed);
+        self::assertSame('ayse@example.com', $removed->email);
     }
 }

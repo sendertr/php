@@ -38,6 +38,7 @@ use SenderTR\Model\MailingList;
 use SenderTR\Model\RemovalRequest;
 use SenderTR\Model\Segment;
 use SenderTR\Model\Suppression;
+use SenderTR\Model\SuppressionRemoval;
 use SenderTR\Model\Template;
 use SenderTR\Model\TemplateRequest;
 use SenderTR\Model\VerificationResult;
@@ -48,7 +49,7 @@ use SenderTR\Tests\Support\SdkTestCase;
 use SenderTR\Webhook\WebhookEvent;
 
 /**
- * Every operation of spec v1.3.0 implemented by the SDK, through Guzzle
+ * Every operation of spec v1.4.0 implemented by the SDK, through Guzzle
  * MockHandler and the default GuzzleHttpClientFactory: method, URL,
  * X-Api-Key, Idempotency-Key, JSON body and the type of the result.
  */
@@ -150,9 +151,19 @@ final class OperationsTest extends SdkTestCase
             $data(Fixtures::account()), Account::class,
         ];
         yield 'GET /suppressions' => [
-            static fn(Client $c): mixed => $c->suppressions()->list('ayse@example.com', SuppressionReason::HardBounce, '2026-10-01', 500),
-            200, 'GET', '/suppressions?email=ayse%40example.com&reason=hard_bounce&since=2026-10-01&per_page=500', null,
+            static fn(Client $c): mixed => $c->suppressions()->list('ayse@example.com', SuppressionReason::Invalid, '2026-10-01', 500),
+            200, 'GET', '/suppressions?email=ayse%40example.com&reason=invalid&since=2026-10-01&per_page=500', null,
             Fixtures::page(Fixtures::suppression()), Page::class,
+        ];
+        yield 'POST /suppressions' => [
+            static fn(Client $c): mixed => $c->suppressions()->create('ayse@example.com', 'Hesap kapandı'),
+            201, 'POST', '/suppressions', ['email' => 'ayse@example.com', 'note' => 'Hesap kapandı'],
+            $data(Fixtures::suppression()), Suppression::class,
+        ];
+        yield 'DELETE /suppressions/{email}' => [
+            static fn(Client $c): mixed => $c->suppressions()->delete('ayse+test@example.com'),
+            200, 'DELETE', '/suppressions/ayse%2Btest%40example.com', null,
+            ['data' => ['email' => 'ayse+test@example.com', 'removed' => true]], SuppressionRemoval::class,
         ];
         yield 'GET /suppressions/{email}' => [
             static fn(Client $c): mixed => $c->suppressions()->get('ayse+test@example.com'),

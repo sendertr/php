@@ -37,7 +37,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
     private const string ANY_PROFILE = "\0any";
 
     /**
-     * Default status codes of the operations of spec v1.3.0 that this SDK
+     * Default status codes of the operations of spec v1.4.0 that this SDK
      * implements, keyed by "METHOD path-pattern". Aliases (/email/send,
      * /email/batch, /email/verify, /account) and POST /webhooks/ecommerce/{token}
      * are not implemented and answer 404 here.
@@ -60,10 +60,12 @@ final class FakeHttpClientFactory implements HttpClientFactory
         'POST /verify/bulk' => 200,
         'GET /me' => 200,
         'GET /suppressions' => 200,
+        'POST /suppressions' => 201,
         'GET /suppressions/removal-requests' => 200,
         'POST /suppressions/removal-requests' => 201,
         'GET /suppressions/removal-requests/{id}' => 200,
         'GET /suppressions/{email}' => 404,
+        'DELETE /suppressions/{email}' => 200,
         'GET /webhooks' => 200,
         'POST /webhooks' => 201,
         'GET /webhooks/sample' => 200,
@@ -328,6 +330,12 @@ final class FakeHttpClientFactory implements HttpClientFactory
                 'credits' => ['balance' => 0, 'expires_at' => null, 'lots' => []], 'sending_domains' => [], 'abilities' => null,
             ]]),
             'GET /suppressions/{email}' => $this->json($status, ['error' => 'not_suppressed', 'message' => 'The address is not suppressed.']),
+            'POST /suppressions' => $this->json($status, ['data' => [
+                'email' => self::string($body, 'email'), 'reason' => 'manual', 'reason_label' => 'Elle eklendi', 'blocks_transactional' => true,
+                'source' => 'api', 'source_label' => 'API', 'source_stream' => null, 'source_campaign_id' => null,
+                'note' => $body['note'] ?? null, 'created_at' => self::NOW, 'expires_at' => null,
+            ]]),
+            'DELETE /suppressions/{email}' => $this->json($status, ['data' => ['email' => $segment(1), 'removed' => true]]),
             'POST /suppressions/removal-requests' => $this->json($status, ['data' => [
                 'id' => ++$this->sequence, 'email' => self::string($body, 'email'), 'status' => 'pending', 'suppression_reason' => null,
                 'note' => $body['note'] ?? null, 'decision_note' => null, 'created_at' => self::NOW, 'decided_at' => null,

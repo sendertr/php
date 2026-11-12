@@ -38,7 +38,7 @@ final class Client
 {
     public const string VERSION = '0.1.0';
     /** The OpenAPI spec version (info.version) this SDK version implements. */
-    public const string API_SPEC_VERSION = '1.3.0';
+    public const string API_SPEC_VERSION = '1.4.0';
     public const int VERIFY_BULK_LIMIT = 100;
 
     private const array CONTENT_CHECK_FIELDS = ['subject', 'html', 'text', 'from_email', 'from_name', 'reply_to', 'to'];

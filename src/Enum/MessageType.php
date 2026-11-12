@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Campaign.message_type` (OpenAPI spec v1.3.0).
+ * Values of `Campaign.message_type` (OpenAPI spec v1.4.0).
  */
 enum MessageType: string
 {

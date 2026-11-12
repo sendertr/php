@@ -176,7 +176,9 @@ final class RetryTest extends SdkTestCase
         yield 'DELETE /templates/{key}' => [static fn(Client $c): mixed => $c->templates()->delete('k1')];
         yield 'POST /templates/{key}/activate/{version}' => [static fn(Client $c): mixed => $c->templates()->activate('k1', 1)];
         yield 'DELETE /messages/{id}' => [static fn(Client $c): mixed => $c->messages()->cancel('msg_1')];
-        yield 'POST /suppressions/removal-requests' => [static fn(Client $c): mixed => $c->suppressions()->requestRemoval('a@example.com')];
+        yield 'POST /suppressions/removal-requests' => [static fn(Client $c): mixed => $c->suppressions()->requestRemoval('a@example.com', 'Adres sahibi doğruladı')];
+        yield 'POST /suppressions' => [static fn(Client $c): mixed => $c->suppressions()->create('a@example.com')];
+        yield 'DELETE /suppressions/{email}' => [static fn(Client $c): mixed => $c->suppressions()->delete('a@example.com')];
         yield 'POST /webhooks' => [static fn(Client $c): mixed => $c->webhooks()->create('https://x', ['delivered'])];
         yield 'DELETE /webhooks/{id}' => [static fn(Client $c): mixed => $c->webhooks()->delete(1)];
         yield 'POST /webhooks/ecommerce' => [static fn(Client $c): mixed => $c->ecommerce()->track(['event' => 'order.created', 'email' => 'a@example.com'])];

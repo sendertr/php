@@ -5,7 +5,7 @@
   "info": {
     "title": "SenderTR API",
     "summary": "İşlemsel e-posta, doğrulama ve pazarlama API'si",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "SenderTR işlemsel e-posta, doğrulama ve pazarlama API'si. Kimlik: `X-Api-Key` başlığı (panelde üretilen `str_…` anahtar ya da gönderim hesabının API anahtarı); `Authorization: Bearer` de kabul edilir. Tüm istek ve yanıt gövdeleri JSON'dur. Tüm hatalar `{error, message}` zarfıyla ve koda göre ek alanlarla döner. Her yanıtta `X-Request-Id` başlığı vardır. Zaman alanları Europe/Istanbul (+03:00) ISO 8601. Sayfalı listeler `page` ve `per_page` parametreleriyle gezilir.",
     "contact": {
       "name": "SenderTR Destek",
@@ -1747,6 +1747,104 @@
       }
     },
     "/suppressions": {
+      "post": {
+        "operationId": "createSuppression",
+        "tags": [
+          "Engel listesi"
+        ],
+        "summary": "Adres engelle",
+        "description": "Adresi engeller (neden `manual`, kaynak `api`); bu adrese kampanya, otomasyon ve işlemsel ileti gönderilmez. Var olan daha ağır engel ezilmez. Yeni engelde 201, adres zaten engelliyse 200. Yetki: `send`. Hız: dakikada 60.",
+        "externalDocs": {
+          "url": "https://docs.sendertr.com/#api-suppressions"
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuppressionCreate"
+              },
+              "examples": {
+                "ornek": {
+                  "summary": "Örnek",
+                  "dataValue": {
+                    "email": "kullanici@ornek.com.tr",
+                    "note": "Telefonla e-posta istemediğini bildirdi"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "summary": "Adres zaten engelli",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Suppression"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "summary": "Engellendi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Suppression"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
       "get": {
         "operationId": "listSuppressions",
         "tags": [
@@ -1775,6 +1873,7 @@
               "type": "string",
               "enum": [
                 "hard_bounce",
+                "invalid",
                 "complaint",
                 "manual",
                 "unsubscribe",
@@ -1893,6 +1992,57 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSuppression",
+        "tags": [
+          "Engel listesi"
+        ],
+        "summary": "Kendi eklediğiniz engeli kaldır",
+        "description": "Yalnız panelden ya da API ile sizin eklediğiniz elle engel (`reason: manual`, `source: musteri|api`) kaldırılır; diğer engeller için çıkarma talebi gönderin (`422 not_removable`). Listede değilse `404 not_suppressed`. Yetki: `send`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuppressionEmail"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Kaldırıldı",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuppressionRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -5674,6 +5824,7 @@
             "type": "string",
             "enum": [
               "hard_bounce",
+              "invalid",
               "complaint",
               "manual",
               "unsubscribe",
@@ -5687,6 +5838,55 @@
           "blocks_transactional": {
             "type": "boolean",
             "description": "İşlemsel gönderimi de engelliyor mu (`unsubscribe` engellemez)."
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "gonderim",
+              "sikayet",
+              "abonelik",
+              "iys",
+              "mx",
+              "ice_aktarma",
+              "yonetici",
+              "musteri",
+              "api",
+              null
+            ],
+            "description": "Engelin kaynağı: gönderim sonucu, şikâyet, abonelikten çıkma, İYS ret listesi, posta sunucusu denetimi, içe aktarma, ekibimiz, panel (`musteri`) ya da API."
+          },
+          "source_label": {
+            "type": "string",
+            "description": "Kaynağın Türkçe adı."
+          },
+          "source_stream": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "marketing",
+              "transactional",
+              null
+            ],
+            "description": "Şikâyetin geldiği ileti türü."
+          },
+          "source_campaign_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Engele yol açan kampanya."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Elle engel notu."
           },
           "created_at": {
             "type": [
@@ -5709,6 +5909,11 @@
           "reason",
           "reason_label",
           "blocks_transactional",
+          "source",
+          "source_label",
+          "source_stream",
+          "source_campaign_id",
+          "note",
           "created_at",
           "expires_at"
         ]
@@ -5821,11 +6026,57 @@
           },
           "note": {
             "type": "string",
-            "maxLength": 500
+            "minLength": 10,
+            "maxLength": 500,
+            "description": "Adresin neden listeden çıkarılması gerektiği (en az 10 karakter)."
+          }
+        },
+        "required": [
+          "email",
+          "note"
+        ]
+      },
+      "SuppressionCreate": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 255
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
           }
         },
         "required": [
           "email"
+        ]
+      },
+      "SuppressionRemoved": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "removed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "email",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WebhookSubscription": {

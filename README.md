@@ -5,7 +5,7 @@ SenderTR işlemsel ve pazarlama e-posta API'si için çerçeveden bağımsız PH
 - PHP 8.3, 8.4 ve 8.5
 - Varsayılan HTTP istemcisi Guzzle; istenirse herhangi bir PSR-18 istemcisi (PSR-17 fabrikalarıyla) kullanılabilir
 - İsteğe bağlı PSR-3 günlükleyici
-- [OpenAPI belirtimindeki](https://docs.sendertr.com/openapi.json) (OpenAPI 3.2.1, API sürümü 1.3.0) 42 işlem, tipli yanıt nesneleriyle; SMTP yok
+- [OpenAPI belirtimindeki](https://docs.sendertr.com/openapi.json) (OpenAPI 3.2.1, API sürümü 1.4.0) 44 işlem, tipli yanıt nesneleriyle; SMTP yok
 - Webhook imzası doğrulama (`X-SenderTR-Signature`)
 - Symfony, Laravel ya da WordPress bağımlılığı yok
 
@@ -207,9 +207,11 @@ Her `Client` aşağıdaki kaynakları sunar. Tüm yanıtlar belirtimdeki şemala
 | `recipients()->forget(email)` | `POST /recipients/forget` | `RecipientForgetResult` |
 | `checkContent(ContentCheckRequest\|array)` | `POST /check/content` (kredi düşmez) | `ContentCheckResult` |
 | `suppressions()->list(email, reason, since, perPage ≤ 500, page)` | `GET /suppressions` | `Page<Suppression>` |
+| `suppressions()->create(email, ?note)` | `POST /suppressions`: elle engel (`manual`, kaynak `api`); her gönderimi durdurur | `Suppression` (`created`: yeni engel mi, zaten engelli mi) |
 | `suppressions()->get(email)` | `GET /suppressions/{email}` (listede değilse 404) | `Suppression` |
+| `suppressions()->delete(email)` | `DELETE /suppressions/{email}`: yalnızca sizin eklediğiniz elle engel; diğerleri 422 `not_removable` | `SuppressionRemoval` |
 | `suppressions()->removalRequests(status, perPage ≤ 200, page)` | `GET /suppressions/removal-requests` | `Page<RemovalRequest>` |
-| `suppressions()->requestRemoval(email, ?note)` | `POST /suppressions/removal-requests` | `RemovalRequest` |
+| `suppressions()->requestRemoval(email, note)` | `POST /suppressions/removal-requests` (`note` zorunlu, en az 10 karakter) | `RemovalRequest` |
 | `suppressions()->removalRequest(id)` | `GET /suppressions/removal-requests/{id}` | `RemovalRequest` |
 
 **Şablonlar** (yetki `templates`)
@@ -373,7 +375,7 @@ Sonraki sayfalar belirtimdeki `page` sorgu parametresiyle istenir; başlangıç 
 - Doğrudan bir işlemden dönen her nesnede `requestId` (`X-Request-Id`) ve API'nin döndürdüğü ham yük `raw` bulunur. Liste öğelerinde `requestId` boştur; sayfanın kimliği `Page::result()->requestId` alanındadır.
 - `SendResponse::$recipients`: `to`, her `cc` ve her `bcc` ayrı ileti ve ayrı kredidir; her alıcının kimliği ve durumu (`queued` / `skipped` + `reason`) buradadır. `SendResponse::$replayed` ve `BatchResponse::$replayed`, yanıtın aynı `Idempotency-Key` ile verilmiş önceki yanıtın tekrarı olduğunu gösterir (yeni ileti oluşmadı).
 - `Message::$status` ve `MessageEvent::$event` enum'dur; SDK'nın bilmediği yeni bir değer gelirse enum alanı `null` olur, ham değer `rawStatus` / `rawEvent` alanında korunur. Diğer nesnelerdeki durum alanları string'dir; karşılaştırma için `SenderTR\Enum` altındaki enum'ları kullanın (`SuppressionReason::tryFrom($s->reason)`).
-- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus` (`onay`, `ret`, `bilinmiyor`), `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
+- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus` (`onay`, `ret`, `bilinmiyor`), `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `SuppressionSource`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
 - `ecommerce()->track()` bazı hataları (ör. `contact_limit_reached`) 202 ve `ok: false` ile alır, çünkü mağaza platformları 4xx/5xx yanıtlarını yeniden dener; `EcommerceResult::$ok` ve `$error` alanlarını kontrol edin.
 
 ## Webhook imzası doğrulama
@@ -634,7 +636,7 @@ $fake->requests('pazarlama');   // profil başına geçmiş
 $fake->lastRequest()?->header('Idempotency-Key');
 ```
 
-Kuyruk boşsa SDK'nın uyguladığı 42 işlemin her biri için belirtimdeki şemaya uygun bir varsayılan yanıt döner: `POST /send` → `msg_fake_…` kimlikli 202, `POST /send/batch` → her iletiyi kabul eden yanıt, listeler → boş sayfa, oluşturma işlemleri → gönderilen alanları yansıtan kayıt, `GET /suppressions/{email}` → 404 `not_suppressed`. Takma ad uçları ve belgelenmemiş yollar 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
+Kuyruk boşsa SDK'nın uyguladığı 44 işlemin her biri için belirtimdeki şemaya uygun bir varsayılan yanıt döner: `POST /send` → `msg_fake_…` kimlikli 202, `POST /send/batch` → her iletiyi kabul eden yanıt, listeler → boş sayfa, oluşturma işlemleri → gönderilen alanları yansıtan kayıt, `GET /suppressions/{email}` → 404 `not_suppressed`. Takma ad uçları ve belgelenmemiş yollar 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
 
 ## API anahtarı güvenliği
 

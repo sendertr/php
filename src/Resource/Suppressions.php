@@ -6,22 +6,26 @@ namespace SenderTR\Resource;
 
 use SenderTR\Enum\RemovalRequestStatus;
 use SenderTR\Enum\SuppressionReason;
+use SenderTR\Exception\InvalidArgumentException;
 use SenderTR\Internal\Paginator;
 use SenderTR\Internal\Transport;
 use SenderTR\Internal\Validate;
 use SenderTR\Model\RemovalRequest;
 use SenderTR\Model\Suppression;
+use SenderTR\Model\SuppressionRemoval;
 use SenderTR\Response\Page;
 
 /**
  * The suppression list and removal requests (ability `send`):
- * GET /suppressions, GET /suppressions/{email},
+ * GET/POST /suppressions, GET/DELETE /suppressions/{email},
  * GET/POST /suppressions/removal-requests, GET /suppressions/removal-requests/{id}.
  */
 final class Suppressions
 {
     public const int PER_PAGE_MAX = 500;
     public const int REMOVAL_REQUESTS_PER_PAGE_MAX = 200;
+    /** Minimum length of the removal-request note (`RemovalRequestCreate.note`). */
+    public const int REMOVAL_NOTE_MIN_LENGTH = 10;
 
     /**
      * @internal use Client::suppressions()
@@ -67,6 +71,36 @@ final class Suppressions
     }
 
     /**
+     * POST /suppressions: suppresses the address (reason `manual`, source
+     * `api`). No campaign, automation or transactional message is sent to it
+     * afterwards. An existing, weightier suppression is not overwritten: the
+     * existing entry is returned with Suppression::$created false.
+     */
+    public function create(string $email, ?string $note = null): Suppression
+    {
+        $response = $this->transport->send('POST', '/suppressions', body: Validate::withoutNulls([
+            'email' => Validate::nonEmpty($email, 'The e-mail address'),
+            'note' => $note,
+        ]));
+
+        return Suppression::fromArray($response->data('POST /suppressions'), $response->requestId, $response->status === 201);
+    }
+
+    /**
+     * DELETE /suppressions/{email}: removes a manual suppression that you
+     * added (in the panel or with create()). Other suppressions are answered
+     * with 422 `not_removable` (ValidationException): send a removal request
+     * with requestRemoval() instead. An address that is not suppressed is
+     * answered with 404 `not_suppressed` (NotFoundException).
+     */
+    public function delete(string $email): SuppressionRemoval
+    {
+        $response = $this->transport->send('DELETE', '/suppressions/' . rawurlencode(Validate::nonEmpty($email, 'The e-mail address')));
+
+        return SuppressionRemoval::fromArray($response->data('DELETE /suppressions/{email}'), $response->requestId);
+    }
+
+    /**
      * GET /suppressions/removal-requests.
      *
      * @param int|null $perPage 1 to 200 (API default 50)
@@ -89,13 +123,22 @@ final class Suppressions
      * from the suppression list. The SenderTR team reviews the request. When a
      * request for the address is already pending, that request is returned
      * (RemovalRequest::$created is false).
+     *
+     * @param string $note why the address should be removed, at least 10 characters
      */
-    public function requestRemoval(string $email, ?string $note = null): RemovalRequest
+    public function requestRemoval(string $email, string $note): RemovalRequest
     {
-        $response = $this->transport->send('POST', '/suppressions/removal-requests', body: Validate::withoutNulls([
+        if (preg_match_all('/./us', trim($note)) < self::REMOVAL_NOTE_MIN_LENGTH) {
+            throw new InvalidArgumentException(\sprintf(
+                'A removal request needs a note of at least %d characters explaining why the address should be removed.',
+                self::REMOVAL_NOTE_MIN_LENGTH,
+            ));
+        }
+
+        $response = $this->transport->send('POST', '/suppressions/removal-requests', body: [
             'email' => Validate::nonEmpty($email, 'The e-mail address'),
             'note' => $note,
-        ]));
+        ]);
 
         return RemovalRequest::fromArray($response->data('POST /suppressions/removal-requests'), $response->requestId, $response->status === 201);
     }

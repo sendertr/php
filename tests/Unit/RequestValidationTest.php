@@ -60,6 +60,8 @@ final class RequestValidationTest extends SdkTestCase
         ];
         yield 'empty bulk upsert' => [static fn(Client $c): mixed => $c->contacts()->bulkUpsert([]), 'needs 1 to 1000 item(s), 0 given'];
         yield 'verify bulk above 100' => [static fn(Client $c): mixed => $c->verifyBulk(array_fill(0, 101, 'a@example.com')), 'needs 1 to 100 item(s), 101 given'];
+        yield 'removal request without a reason' => [static fn(Client $c): mixed => $c->suppressions()->requestRemoval('a@example.com', ''), 'at least 10 characters'];
+        yield 'removal request with a short note' => [static fn(Client $c): mixed => $c->suppressions()->requestRemoval('a@example.com', '  düzeldi '), 'at least 10 characters'];
         yield 'empty webhook events' => [static fn(Client $c): mixed => $c->webhooks()->create('https://example.com/h', []), 'non-empty list of events'];
         yield 'unknown list field' => [static fn(Client $c): mixed => $c->lists()->update(3, ['member_count' => 1]), 'does not accept the field(s) member_count'];
         yield 'unknown campaign field' => [static fn(Client $c): mixed => $c->campaigns()->createDraft(['list_id' => 3]), 'does not accept the field(s) list_id'];
@@ -102,5 +104,16 @@ final class RequestValidationTest extends SdkTestCase
         self::assertSame(['c@example.com'], $body['cc'] ?? null);
         self::assertSame(['b@example.com'], $body['bcc'] ?? null);
         self::assertCount(1, \is_array($body['attachments'] ?? null) ? $body['attachments'] : []);
+    }
+
+    #[Test]
+    public function aRemovalNoteOfTenCharactersIsAccepted(): void
+    {
+        $this->mock->json(201, ['data' => ['id' => 1, 'status' => 'pending']]);
+
+        // Ten characters, counted as characters (not bytes).
+        $this->client()->suppressions()->requestRemoval('a@example.com', 'Şikâyetçiğ');
+
+        self::assertSame(['email' => 'a@example.com', 'note' => 'Şikâyetçiğ'], self::jsonBody($this->mock->last()));
     }
 }

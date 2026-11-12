@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `VerificationResult.result` (OpenAPI spec v1.3.0).
+ * Values of `VerificationResult.result` (OpenAPI spec v1.4.0).
  */
 enum VerificationStatus: string
 {

@@ -157,6 +157,7 @@ final class SpecConformanceTest extends TestCase
         yield 'Account.credits.lots[]' => [$s . 'Account/properties/credits/properties/lots/items', Model\CreditLot::class, []];
         yield 'Suppression' => [$s . 'Suppression', Model\Suppression::class, []];
         yield 'RemovalRequest' => [$s . 'RemovalRequest', Model\RemovalRequest::class, []];
+        yield 'SuppressionRemoved.data' => [$s . 'SuppressionRemoved/properties/data', Model\SuppressionRemoval::class, []];
         yield 'WebhookSubscription' => [$s . 'WebhookSubscription', Model\WebhookSubscription::class, []];
         yield 'WebhookSubscriptionCreated (own part)' => [$s . 'WebhookSubscriptionCreated/allOf/1', Model\WebhookSubscription::class, []];
         yield 'WebhookEvent' => [$s . 'WebhookEvent', Webhook\WebhookEvent::class, []];
@@ -208,6 +209,8 @@ final class SpecConformanceTest extends TestCase
         yield 'WebhookEventType' => [Enum\WebhookEventType::class, $s . 'WebhookEvent/properties/event'];
         yield 'WebhookEventType (subscription)' => [Enum\WebhookEventType::class, $s . 'WebhookSubscriptionCreate/properties/events/items'];
         yield 'SuppressionReason' => [Enum\SuppressionReason::class, $s . 'Suppression/properties/reason'];
+        yield 'SuppressionReason (filter)' => [Enum\SuppressionReason::class, '#/paths/~1suppressions/get/parameters/1/schema'];
+        yield 'SuppressionSource' => [Enum\SuppressionSource::class, $s . 'Suppression/properties/source'];
         yield 'RemovalRequestStatus' => [Enum\RemovalRequestStatus::class, $s . 'RemovalRequest/properties/status'];
         yield 'ContactStatus' => [Enum\ContactStatus::class, $s . 'ContactUpdate/properties/status'];
         yield 'ConsentStatus' => [Enum\ConsentStatus::class, $s . 'Contact/properties/consent_status'];

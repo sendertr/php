@@ -8,14 +8,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [0.1.0] - 2026-11-11
 
-İlk sürüm. SenderTR OpenAPI belirtimi 3.2.1, API sürümü 1.3.0'ı (`resources/openapi/1.3.0.json`) kapsar.
+İlk sürüm. SenderTR OpenAPI belirtimi 3.2.1, API sürümü 1.4.0'ı (`resources/openapi/1.4.0.json`) kapsar.
 
 ### Eklenenler
 
-- Belirtimdeki 42 işlem için HTTP istemcisi (takma ad uçları ve `POST /webhooks/ecommerce/{token}` hariç):
+- Belirtimdeki 44 işlem için HTTP istemcisi (takma ad uçları ve `POST /webhooks/ecommerce/{token}` hariç):
   - `messages()`: `send`, `sendBatch`, `sendToEach`, `sendToRecipients`, `list`, `get`, `cancel`
   - `recipients()->forget()`, `checkContent()`, `verify()`, `verifyBulk()`, `account()->me()`
-  - `suppressions()`: `list`, `get`, `removalRequests`, `requestRemoval`, `removalRequest`
+  - `suppressions()`: `list`, `create`, `get`, `delete`, `removalRequests`, `requestRemoval`, `removalRequest`
   - `templates()`: `list`, `create`, `get`, `newVersion`, `delete`, `activate`
   - `webhooks()`: `list`, `create`, `sample`, `delete`; `ecommerce()->track()`
   - `contacts()`: `list`, `get`, `upsert`, `bulkUpsert`, `update`, `delete`
@@ -29,12 +29,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 - `ClientRegistry`: tembel ve ada göre önbellekli `get()`, `default()`, hiç önbelleğe alınmayan `using()`, `has()`, çözümleme sırasını uygulayan `select()`.
 - `Http\HttpClientFactory` arayüzü ve profilin zaman aşımını uygulayan varsayılan `GuzzleHttpClientFactory`; PSR-18/PSR-17 enjeksiyonu; isteğe bağlı PSR-3 günlükleyici.
 - `Message\SendRequest` değişmez DTO'su, `SendRequestBuilder`, `withProfileDefaults()`; `Attachment` (yol, akış ya da ham içerikten base64).
-- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus`, `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
+- Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus`, `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `SuppressionSource`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
 - `Mail\HeaderOptions`: dokuz `X-SenderTR-*` başlığının ayrıştırılması ve silinecek başlık listesi.
 - Çoklu alıcı kuralı: `Messages::sendToRecipients()`, `SendOutcome`, `MultipleRecipientsNotSupportedException`. Toplu gönderimde cc, bcc ve ek istek göndermeden reddedilir.
 - Yeniden deneme (varsayılan kapalı) ve `Idempotency-Key` yönetimi: 429'da `retry_after` ya da `Retry-After` başlığı, 409 `idempotency_in_progress` aynı anahtarla, 5xx/ağ hatalarında yalnızca GET ve `/send`, `/send/batch`; `sendToEach` için parça başına türetilmiş anahtar; `Idempotent-Replayed` başlığı `replayed` alanında.
 - İstisna hiyerarşisi: `SenderTRException` (`errorCode`, `httpStatus`, `requestId`, koda özgü alanlar için `details`) ve alt sınıfları, `IdempotencyInProgressException` dahil.
-- Test yardımcıları: `Testing\FakeHttpClientFactory` (42 işlem için şemaya uygun varsayılan yanıtlar, profil başına geçmiş, kuyruklu yanıtlar, `assertSent`, `assertSentWithProfile`, `assertNothingSent`, `assertSentCount`), `Testing\FakeSleeper`.
+- Test yardımcıları: `Testing\FakeHttpClientFactory` (44 işlem için şemaya uygun varsayılan yanıtlar, profil başına geçmiş, kuyruklu yanıtlar, `assertSent`, `assertSentWithProfile`, `assertNothingSent`, `assertSentCount`), `Testing\FakeSleeper`.
 - API anahtarı ve webhook imza anahtarı koruması: `#[\SensitiveParameter]`, `__debugInfo()` maskelemesi, argümansız yığın izleri, istek başlığı taşımayan istisnalar.
 - Belirtim anlık görüntüsüne karşı uyum testi (`SpecConformanceTest`): işlem kapsamı, yanıt alanları, enum değerleri, istek alanları.
 - Podman araç zinciri (`Containerfile`, `Makefile`), PHPUnit paketi, PHPStan seviye 9, PER-CS 2.0, GitHub Actions iş akışları ve Dependabot yapılandırması.

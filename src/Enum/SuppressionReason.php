@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Suppression.reason` and of the `reason` filter of GET /suppressions (OpenAPI spec v1.3.0).
+ * Values of `Suppression.reason` and of the `reason` filter of GET /suppressions (OpenAPI spec v1.4.0).
  */
 enum SuppressionReason: string
 {
     case HardBounce = 'hard_bounce';
+    /** An imported address that is not valid. */
+    case Invalid = 'invalid';
     case Complaint = 'complaint';
     case Manual = 'manual';
     case Unsubscribe = 'unsubscribe';

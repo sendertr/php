@@ -160,6 +160,7 @@ final class Fixtures
     {
         return [
             'email' => 'ayse@example.com', 'reason' => 'hard_bounce', 'reason_label' => 'Kalıcı geri dönme', 'blocks_transactional' => true,
+            'source' => 'sikayet', 'source_label' => 'Şikâyet', 'source_stream' => 'marketing', 'source_campaign_id' => 12, 'note' => null,
             'created_at' => '2026-11-01T10:00:00+03:00', 'expires_at' => null,
         ];
     }
