@@ -6,7 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
-## [0.1.0] - 2026-11-11
+## [0.1.0] - 2026-11-12
 
 İlk sürüm. SenderTR OpenAPI belirtimi 3.2.1, API sürümü 1.4.0'ı (`resources/openapi/1.4.0.json`) kapsar.
 
