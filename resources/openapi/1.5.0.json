@@ -5,7 +5,7 @@
   "info": {
     "title": "SenderTR API",
     "summary": "İşlemsel e-posta, doğrulama ve pazarlama API'si",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "SenderTR işlemsel e-posta, doğrulama ve pazarlama API'si. Kimlik: `X-Api-Key` başlığı (panelde üretilen `str_…` anahtar ya da gönderim hesabının API anahtarı); `Authorization: Bearer` de kabul edilir. Tüm istek ve yanıt gövdeleri JSON'dur. Tüm hatalar `{error, message}` zarfıyla ve koda göre ek alanlarla döner. Her yanıtta `X-Request-Id` başlığı vardır. Zaman alanları Europe/Istanbul (+03:00) ISO 8601. Sayfalı listeler `page` ve `per_page` parametreleriyle gezilir.",
     "contact": {
       "name": "SenderTR Destek",
@@ -177,6 +177,15 @@
       "kind": "nav",
       "summary": "Mağaza → SenderTR",
       "description": "Sipariş, sepet terk ve müşteri olaylarını otomasyonlara aktarır; gelir kampanyaya ilişkilendirilir."
+    },
+    {
+      "name": "Alan adları",
+      "kind": "nav",
+      "summary": "Gönderim alan adları",
+      "description": "Alan adı ekleme, DNS kayıtları, doğrulama ve silme (müşterileri adına gönderen platformlar için). Yetki: `domains`. Ekleme ve silme \"hesaptaki tüm alan adları\" kapsamlı anahtar ister.",
+      "externalDocs": {
+        "url": "https://docs.sendertr.com/#api-domains"
+      }
     },
     {
       "name": "Hesap",
@@ -2530,6 +2539,288 @@
         }
       }
     },
+    "/domains": {
+      "get": {
+        "operationId": "listDomains",
+        "tags": [
+          "Alan adları"
+        ],
+        "summary": "Alan adları",
+        "description": "Anahtarın kapsamındaki alan adları ve doğrulama durumları. Yetki: `domains`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Alan adları",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDomain",
+        "tags": [
+          "Alan adları"
+        ],
+        "summary": "Alan adı ekle",
+        "description": "DKIM anahtarı üretilir ve eklenecek DNS kayıtları döner. Plan ve ek alan adı limiti uygulanır (`422 domain_limit_reached`); başka bir hesapta doğrulanmış ad `422 domain_taken`, ayrılmış ad `422 domain_reserved`, hesapta zaten ekli ad `409 domain_exists`. \"Tüm alan adları\" kapsamı olmayan anahtar `403 domain_scope_restricted`. Hız: saatte 30. Yetki: `domains`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainCreate"
+              },
+              "examples": {
+                "ornek": {
+                  "summary": "Örnek",
+                  "dataValue": {
+                    "domain": "magaza-ornek.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "summary": "Eklendi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainWithRecords"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/domains/{id}": {
+      "get": {
+        "operationId": "getDomain",
+        "tags": [
+          "Alan adları"
+        ],
+        "summary": "Alan adı ve DNS kayıtları",
+        "description": "Durum ve eklenecek kayıtlar; kayıtların `action` alanı alan adındaki mevcut SPF/DMARC kaydına göre hesaplanır. Yetki: `domains`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Alan adı",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainWithRecords"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDomain",
+        "tags": [
+          "Alan adları"
+        ],
+        "summary": "Alan adını sil",
+        "description": "Etkin kampanyası ya da bağlı SMTP kimliği olan alan adı silinmez: `409 domain_in_use` (+`active_campaigns`, `smtp_credentials`); kimlikleri panelden silin. \"Tüm alan adları\" kapsamı olmayan anahtar `403 domain_scope_restricted`. Yetki: `domains`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "summary": "Silindi",
+            "description": "Gövde yok.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/domains/{id}/verify": {
+      "post": {
+        "operationId": "verifyDomain",
+        "tags": [
+          "Alan adları"
+        ],
+        "summary": "DNS'i denetle",
+        "description": "DKIM, DMARC, SPF ve (zorunluysa) Return-Path kayıtlarını şimdi denetler, sonucu kaydeder ve güncel durumu döndürür. Tüm zorunlu kayıtlar geçince gönderim elle onay beklemeden açılır. Hız: alan adı başına dakikada 20. Yetki: `domains`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DomainId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Denetlendi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainWithRecords"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/webhooks/ecommerce": {
       "post": {
         "operationId": "ingestEcommerceEvent",
@@ -3793,7 +4084,7 @@
               "type": "string",
               "pattern": "^[0-9a-f]{64}$"
             },
-            "description": "Eski biçim: ham gövdenin HMAC-SHA256'sı."
+            "description": "Eski biçim: ham gövdenin HMAC-SHA256'sı. 30 Kasım 2026 23:59'dan (TSİ) sonra gönderilmez; X-SenderTR-Signature kullanın."
           },
           {
             "name": "X-Event-Id",
@@ -3922,7 +4213,12 @@
           },
           "limit": {
             "type": "integer",
-            "description": "`daily_limit_exceeded`, `monthly_limit_exceeded`, `contact_limit_reached`: sınır."
+            "description": "`daily_limit_exceeded`, `monthly_limit_exceeded`, `contact_limit_reached`, `recipient_rate_limited`: sınır."
+          },
+          "window_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "`recipient_rate_limited`: aynı alıcı sınırının penceresi (dakika); bu sürede en çok `limit` ileti."
           },
           "used": {
             "type": "integer",
@@ -5856,7 +6152,7 @@
               "api",
               null
             ],
-            "description": "Engelin kaynağı: gönderim sonucu, şikâyet, abonelikten çıkma, İYS ret listesi, posta sunucusu denetimi, içe aktarma, ekibimiz, panel (`musteri`) ya da API."
+            "description": "Engelin kaynağı: gönderim sonucu, şikayet, abonelikten çıkma, İYS ret listesi, posta sunucusu denetimi, içe aktarma, ekibimiz, panel (`musteri`) ya da API."
           },
           "source_label": {
             "type": "string",
@@ -5872,7 +6168,7 @@
               "transactional",
               null
             ],
-            "description": "Şikâyetin geldiği ileti türü."
+            "description": "Şikayetin geldiği ileti türü."
           },
           "source_campaign_id": {
             "type": [
@@ -6270,6 +6566,21 @@
             "type": "string",
             "description": "`expired` (`ttl_exceeded`) ve `failed`: neden."
           },
+          "error": {
+            "type": "string",
+            "description": "`failed`, SMTP relay gönderim öncesi ret: makine kodu (ör. `insufficient_credit`, `recipient_suppressed`, `recipient_domain_typo`, `domain_not_allowed`; kodsuz retlerde `rejected`)."
+          },
+          "route": {
+            "type": "string",
+            "enum": [
+              "smtp"
+            ],
+            "description": "`failed`, SMTP relay gönderim öncesi ret."
+          },
+          "smtp_message_id": {
+            "type": "string",
+            "description": "`failed`, SMTP relay gönderim öncesi ret: iletinizdeki `Message-ID` başlığı (varsa)."
+          },
           "timestamp": {
             "type": "string",
             "description": "İşlemselde ISO 8601; kampanyada `YYYY-MM-DD HH:MM:SS` (Europe/Istanbul)."
@@ -6321,6 +6632,248 @@
         "minItems": 1,
         "maxItems": 1,
         "description": "Gerçek webhook'la aynı şemada tek örnek olay (dizi içinde)."
+      },
+      "DomainRecord": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TXT",
+              "CNAME"
+            ]
+          },
+          "host": {
+            "type": "string",
+            "description": "Kaydın tam adı (ör. `sendertr._domainkey.ornek.com`)."
+          },
+          "value": {
+            "type": "string",
+            "description": "Yazılacak değer. SPF ve DMARC'ta alan adındaki mevcut kayda göre uyarlanır (birleşik tek kayıt)."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "SPF",
+              "DKIM",
+              "DMARC",
+              "Return-Path"
+            ]
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Doğrulama için zorunlu mu (SPF isteğe bağlıdır)."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "update",
+              "merge",
+              "ok"
+            ],
+            "description": "`add` kaydı ekleyin; `update` mevcut tek kaydı bu değerle değiştirin (ikinci kayıt eklemeyin); `merge` birden çok kayıt var, hepsini silip bu tek kaydı yazın; `ok` kayıt doğru."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`update` ve `merge` için açıklama."
+          }
+        },
+        "required": [
+          "type",
+          "host",
+          "value",
+          "purpose",
+          "required",
+          "action",
+          "note"
+        ]
+      },
+      "Domain": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "domain": {
+            "type": "string",
+            "examples": [
+              "magaza-ornek.com"
+            ]
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Gönderime açık mı: DKIM ve DMARC geçti, hesapta zorunluysa Return-Path CNAME de doğrulandı."
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Son DNS denetimi (bekleyen alan adları saatte bir kendiliğinden de denetlenir)."
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "dkim": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "pending"
+                ]
+              },
+              "dmarc": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "pending"
+                ]
+              },
+              "spf": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "pending"
+                ]
+              },
+              "return_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "verified",
+                  "failed",
+                  "pending",
+                  null
+                ],
+                "description": "Özel Return-Path CNAME; hesapta zorunlu değilse ve tanımlı değilse `null`."
+              }
+            },
+            "required": [
+              "dkim",
+              "dmarc",
+              "spf",
+              "return_path"
+            ]
+          },
+          "return_path_required": {
+            "type": "boolean",
+            "description": "26 Kasım 2026 ve sonrasında açılan hesaplarda `true`: CNAME doğrulanmadan alan adı doğrulanmış sayılmaz."
+          },
+          "young": {
+            "type": "object",
+            "properties": {
+              "is_young": {
+                "type": "boolean",
+                "description": "Alan adı 30 günden yeni kayıtlı."
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "daily_cap": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Genç alan adında günlük işlemsel ileti tavanı."
+              }
+            },
+            "required": [
+              "is_young",
+              "until",
+              "daily_cap"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "verified",
+          "verified_at",
+          "last_checked_at",
+          "created_at",
+          "checks",
+          "return_path_required",
+          "young"
+        ]
+      },
+      "DomainWithRecords": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Domain"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "records": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DomainRecord"
+                },
+                "minItems": 3,
+                "description": "Alan adı yöneticisine eklenecek DNS kayıtları."
+              }
+            },
+            "required": [
+              "records"
+            ]
+          }
+        ]
+      },
+      "DomainList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Domain"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "description": "Sayfalanmaz; kayıtlar için `GET /domains/{id}`."
+      },
+      "DomainCreate": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Gönderim alan adı ya da alt alan adı. `https://`, `www.` ve sondaki `/` atılır; IDN için Punycode (`xn--`)."
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "additionalProperties": false
       },
       "ListRef": {
         "type": "object",
@@ -7054,13 +7607,15 @@
               "stopped",
               "completed",
               "cancelled"
-            ]
+            ],
+            "description": "İleri tarihli onaylı kampanya gönderim saatine kadar `approved` durumunda bekler (`scheduled_at` ileri tarih); saati gelince `sending` olur."
           },
           "status_label": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Durumun Türkçe adı (paneldeki ad). `approved` + ileri tarihli `scheduled_at` için \"Planlandı\"."
           },
           "total_recipients": {
             "type": [
@@ -7431,7 +7986,7 @@
       },
       "Forbidden": {
         "summary": "Yetkisiz",
-        "description": "`insufficient_scope` (+`required_ability`), `ip_not_allowed`, `tenant_inactive`, `credential_inactive`, `no_sending_credential`, `domain_not_allowed` (+`allowed_domains`), `account_identity_incomplete`.",
+        "description": "`insufficient_scope` (+`required_ability`), `ip_not_allowed`, `tenant_inactive`, `credential_inactive`, `no_sending_credential`, `domain_not_allowed` (+`allowed_domains`), `domain_scope_restricted`, `account_identity_incomplete`.",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -7463,7 +8018,7 @@
       },
       "Conflict": {
         "summary": "Çakışma",
-        "description": "Uca özgü kod (ör. `idempotency_key_reused`, `idempotency_in_progress`, `template_exists`, `not_cancellable`).",
+        "description": "Uca özgü kod (ör. `idempotency_key_reused`, `idempotency_in_progress`, `template_exists`, `not_cancellable`, `domain_exists`, `domain_in_use`).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -7495,7 +8050,7 @@
       },
       "TooManyRequests": {
         "summary": "Çok fazla istek",
-        "description": "Dakikalık hız sınırı: `rate_limited` (+`retry_after`, `Retry-After` başlığı). Gönderimde günlük/aylık limit: `daily_limit_exceeded`, `monthly_limit_exceeded`, `rate_limit_exceeded`.",
+        "description": "Dakikalık hız sınırı: `rate_limited` (+`retry_after`, `Retry-After` başlığı). Gönderimde günlük/aylık limit: `daily_limit_exceeded`, `monthly_limit_exceeded`, `rate_limit_exceeded`; aynı alıcıya kısa sürede çok ileti: `recipient_rate_limited` (+`limit`, `window_minutes`).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -7638,6 +8193,14 @@
         }
       },
       "WebhookId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "DomainId": {
         "name": "id",
         "in": "path",
         "required": true,
