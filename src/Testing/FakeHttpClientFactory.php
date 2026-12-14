@@ -37,7 +37,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
     private const string ANY_PROFILE = "\0any";
 
     /**
-     * Default status codes of the operations of spec v1.4.0 that this SDK
+     * Default status codes of the operations of spec v1.5.0 that this SDK
      * implements, keyed by "METHOD path-pattern". Aliases (/email/send,
      * /email/batch, /email/verify, /account) and POST /webhooks/ecommerce/{token}
      * are not implemented and answer 404 here.
@@ -71,6 +71,11 @@ final class FakeHttpClientFactory implements HttpClientFactory
         'GET /webhooks/sample' => 200,
         'DELETE /webhooks/{id}' => 204,
         'POST /webhooks/ecommerce' => 200,
+        'GET /domains' => 200,
+        'POST /domains' => 201,
+        'GET /domains/{id}' => 200,
+        'POST /domains/{id}/verify' => 200,
+        'DELETE /domains/{id}' => 204,
         'GET /contacts' => 200,
         'POST /contacts' => 201,
         'POST /contacts/bulk' => 200,
@@ -296,7 +301,9 @@ final class FakeHttpClientFactory implements HttpClientFactory
             'GET /messages', 'GET /suppressions', 'GET /suppressions/removal-requests', 'GET /contacts',
             'GET /lists', 'GET /segments', 'GET /campaigns' => $this->json($status, $emptyPage),
             'GET /templates' => $this->json($status, ['data' => [], 'meta' => ['total' => 0, 'limit' => 200]]),
-            'GET /webhooks' => $this->json($status, ['data' => []]),
+            'GET /webhooks', 'GET /domains' => $this->json($status, ['data' => []]),
+            'POST /domains' => $this->json($status, ['data' => self::domain(++$this->sequence, self::string($body, 'domain'))]),
+            'GET /domains/{id}', 'POST /domains/{id}/verify' => $this->json($status, ['data' => self::domain((int) $segment(1), 'example.com')]),
             'GET /messages/{id}' => $this->json($status, [
                 'id' => $segment(1), 'message_id' => $segment(1), 'to' => 'recipient@example.com', 'status' => 'queued',
                 'priority' => 'normal', 'tags' => [], 'metadata' => null, 'created_at' => self::NOW, 'events' => [],
@@ -349,7 +356,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
                 'event' => self::queryValue($request, 'event') ?? 'delivered', 'id' => 'evt_fake', 'timestamp' => self::NOW,
                 'data' => ['source' => 'transactional', 'email' => 'recipient@example.com'],
             ]]),
-            'DELETE /webhooks/{id}' => new Response($status),
+            'DELETE /webhooks/{id}', 'DELETE /domains/{id}' => new Response($status),
             'POST /webhooks/ecommerce' => $this->json($status, ['ok' => true, 'event' => self::string($body, 'event')]),
             'POST /contacts', 'PUT /contacts/{id}' => $this->json($status, ['data' => [
                 'id' => $operation === 'POST /contacts' ? ++$this->sequence : (int) $segment(1), 'consent_status' => 'bilinmiyor', 'lists' => [],
@@ -416,6 +423,20 @@ final class FakeHttpClientFactory implements HttpClientFactory
         }
 
         return ['accepted' => \count($results), 'rejected' => 0, 'results' => $results];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function domain(int $id, string $domain): array
+    {
+        return [
+            'id' => $id, 'domain' => $domain, 'verified' => false, 'verified_at' => null, 'last_checked_at' => null, 'created_at' => self::NOW,
+            'checks' => ['dkim' => 'pending', 'dmarc' => 'pending', 'spf' => 'pending', 'return_path' => null],
+            'return_path_required' => false,
+            'young' => ['is_young' => false, 'until' => null, 'daily_cap' => null],
+            'records' => [],
+        ];
     }
 
     /**

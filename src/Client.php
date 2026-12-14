@@ -19,6 +19,7 @@ use SenderTR\Model\VerificationResult;
 use SenderTR\Resource\Account;
 use SenderTR\Resource\Campaigns;
 use SenderTR\Resource\Contacts;
+use SenderTR\Resource\Domains;
 use SenderTR\Resource\Ecommerce;
 use SenderTR\Resource\Lists;
 use SenderTR\Resource\Messages;
@@ -36,9 +37,9 @@ use SenderTR\Resource\Webhooks;
  */
 final class Client
 {
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.2.0';
     /** The OpenAPI spec version (info.version) this SDK version implements. */
-    public const string API_SPEC_VERSION = '1.4.0';
+    public const string API_SPEC_VERSION = '1.5.0';
     public const int VERIFY_BULK_LIMIT = 100;
 
     private const array CONTENT_CHECK_FIELDS = ['subject', 'html', 'text', 'from_email', 'from_name', 'reply_to', 'to'];
@@ -55,6 +56,7 @@ final class Client
     private readonly Suppressions $suppressions;
     private readonly Recipients $recipients;
     private readonly Ecommerce $ecommerce;
+    private readonly Domains $domains;
 
     public function __construct(
         #[\SensitiveParameter]
@@ -84,6 +86,7 @@ final class Client
         $this->suppressions = new Suppressions($this->transport);
         $this->recipients = new Recipients($this->transport);
         $this->ecommerce = new Ecommerce($this->transport);
+        $this->domains = new Domains($this->transport);
     }
 
     public function profile(): Profile
@@ -144,6 +147,11 @@ final class Client
     public function ecommerce(): Ecommerce
     {
         return $this->ecommerce;
+    }
+
+    public function domains(): Domains
+    {
+        return $this->domains;
     }
 
     /**

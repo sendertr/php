@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Event types of webhook subscriptions (`WebhookSubscription.events`, `WebhookEvent.event`, GET /webhooks/sample) (OpenAPI spec v1.4.0).
+ * Event types of webhook subscriptions (`WebhookSubscription.events`, `WebhookEvent.event`, GET /webhooks/sample) (OpenAPI spec v1.5.0).
  */
 enum WebhookEventType: string
 {

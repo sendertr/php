@@ -162,6 +162,12 @@ final class SpecConformanceTest extends TestCase
         yield 'WebhookSubscriptionCreated (own part)' => [$s . 'WebhookSubscriptionCreated/allOf/1', Model\WebhookSubscription::class, []];
         yield 'WebhookEvent' => [$s . 'WebhookEvent', Webhook\WebhookEvent::class, []];
         yield 'WebhookEventData' => [$s . 'WebhookEventData', Webhook\WebhookEventData::class, []];
+        yield 'Domain' => [$s . 'Domain', Model\Domain::class, []];
+        yield 'Domain.checks' => [$s . 'Domain/properties/checks', Model\DomainChecks::class, []];
+        yield 'Domain.young' => [$s . 'Domain/properties/young', Model\DomainYoung::class, []];
+        yield 'DomainRecord' => [$s . 'DomainRecord', Model\DomainRecord::class, []];
+        yield 'DomainWithRecords (Domain part)' => [$s . 'Domain', Model\DomainWithRecords::class, []];
+        yield 'DomainWithRecords (own part)' => [$s . 'DomainWithRecords/allOf/1', Model\DomainWithRecords::class, []];
         yield 'ListRef' => [$s . 'ListRef', Model\ListRef::class, []];
         yield 'Contact' => [$s . 'Contact', Model\Contact::class, []];
         yield 'ContactBulkResult' => [$s . 'ContactBulkResult', Model\ContactBulkResult::class, []];
@@ -323,6 +329,7 @@ final class SpecConformanceTest extends TestCase
             (new Model\EcommerceEvent(Enum\EcommerceEventType::OrderCreated, 'a@example.com', 'A', 'Y', ['order_id' => '1']))->toArray(),
             $s . 'EcommerceEvent',
         ];
+        yield 'DomainCreate' => [['domain' => 'magaza-ornek.com'], $s . 'DomainCreate'];
         yield 'SendRequest' => [
             Message\SendRequest::fromArray([
                 'to' => 'a@example.com', 'subject' => 'S', 'html' => '<p>h</p>', 'text' => 't', 'template' => 'a1', 'variables' => ['k' => 'v'],

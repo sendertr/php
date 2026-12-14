@@ -8,7 +8,11 @@ use SenderTR\Internal\Data;
 
 /**
  * The `data` object of a webhook event (the `WebhookEventData` schema). Which
- * fields are set depends on the event type.
+ * fields are set depends on the event type. $error, $route and
+ * $smtpMessageId are set on `failed` events for a pre-send rejection by the
+ * SMTP relay ($error: machine code such as `insufficient_credit`,
+ * `recipient_suppressed`, `domain_not_allowed`, or `rejected`; $route: `smtp`;
+ * $smtpMessageId: the message's own `Message-ID` header, if any).
  */
 final readonly class WebhookEventData
 {
@@ -35,6 +39,9 @@ final readonly class WebhookEventData
         public ?string $feedbackType = null,
         public ?string $url = null,
         public ?string $reason = null,
+        public ?string $error = null,
+        public ?string $route = null,
+        public ?string $smtpMessageId = null,
         public ?string $timestamp = null,
         public array $raw = [],
     ) {}
@@ -62,6 +69,9 @@ final readonly class WebhookEventData
             feedbackType: Data::string($data, 'feedback_type'),
             url: Data::string($data, 'url'),
             reason: Data::string($data, 'reason'),
+            error: Data::string($data, 'error'),
+            route: Data::string($data, 'route'),
+            smtpMessageId: Data::string($data, 'smtp_message_id'),
             timestamp: Data::string($data, 'timestamp'),
             raw: Data::stringKeys($data),
         );

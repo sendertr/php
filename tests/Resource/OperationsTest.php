@@ -32,6 +32,7 @@ use SenderTR\Model\ContactRequest;
 use SenderTR\Model\ContentCheckRequest;
 use SenderTR\Model\ContentCheckResult;
 use SenderTR\Model\Deletion;
+use SenderTR\Model\DomainWithRecords;
 use SenderTR\Model\EcommerceEvent;
 use SenderTR\Model\EcommerceResult;
 use SenderTR\Model\MailingList;
@@ -49,7 +50,7 @@ use SenderTR\Tests\Support\SdkTestCase;
 use SenderTR\Webhook\WebhookEvent;
 
 /**
- * Every operation of spec v1.4.0 implemented by the SDK, through Guzzle
+ * Every operation of spec v1.5.0 implemented by the SDK, through Guzzle
  * MockHandler and the default GuzzleHttpClientFactory: method, URL,
  * X-Api-Key, Idempotency-Key, JSON body and the type of the result.
  */
@@ -203,6 +204,31 @@ final class OperationsTest extends SdkTestCase
         yield 'DELETE /webhooks/{id}' => [
             static fn(Client $c): mixed => $c->webhooks()->delete(5),
             204, 'DELETE', '/webhooks/5', null,
+            null, Deletion::class,
+        ];
+        yield 'GET /domains' => [
+            static fn(Client $c): mixed => $c->domains()->list(),
+            200, 'GET', '/domains', null,
+            ['data' => [Fixtures::domain()]], Page::class,
+        ];
+        yield 'POST /domains' => [
+            static fn(Client $c): mixed => $c->domains()->create('magaza-ornek.com'),
+            201, 'POST', '/domains', ['domain' => 'magaza-ornek.com'],
+            $data(Fixtures::domainWithRecords()), DomainWithRecords::class,
+        ];
+        yield 'GET /domains/{id}' => [
+            static fn(Client $c): mixed => $c->domains()->get(12),
+            200, 'GET', '/domains/12', null,
+            $data(Fixtures::domainWithRecords()), DomainWithRecords::class,
+        ];
+        yield 'POST /domains/{id}/verify' => [
+            static fn(Client $c): mixed => $c->domains()->verify(12),
+            200, 'POST', '/domains/12/verify', null,
+            $data(Fixtures::domainWithRecords(true)), DomainWithRecords::class,
+        ];
+        yield 'DELETE /domains/{id}' => [
+            static fn(Client $c): mixed => $c->domains()->delete(12),
+            204, 'DELETE', '/domains/12', null,
             null, Deletion::class,
         ];
         yield 'POST /webhooks/ecommerce' => [

@@ -190,6 +190,32 @@ final class Fixtures
     /**
      * @return array<string, mixed>
      */
+    public static function domain(bool $verified = false): array
+    {
+        return [
+            'id' => 12, 'domain' => 'magaza-ornek.com', 'verified' => $verified,
+            'verified_at' => $verified ? self::AT : null, 'last_checked_at' => self::AT, 'created_at' => self::AT,
+            'checks' => ['dkim' => $verified ? 'pass' : 'pending', 'dmarc' => $verified ? 'pass' : 'fail', 'spf' => 'pass', 'return_path' => $verified ? 'verified' : 'pending'],
+            'return_path_required' => true,
+            'young' => ['is_young' => true, 'until' => '2026-12-30', 'daily_cap' => 500],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function domainWithRecords(bool $verified = false): array
+    {
+        return self::domain($verified) + ['records' => [
+            ['type' => 'TXT', 'host' => 'sendertr._domainkey.magaza-ornek.com', 'value' => 'v=DKIM1; k=rsa; p=MIIB', 'purpose' => 'DKIM', 'required' => true, 'action' => 'add', 'note' => null],
+            ['type' => 'TXT', 'host' => '_dmarc.magaza-ornek.com', 'value' => 'v=DMARC1; p=none', 'purpose' => 'DMARC', 'required' => true, 'action' => 'update', 'note' => 'Mevcut kaydi degistirin.'],
+            ['type' => 'CNAME', 'host' => 'bounce.magaza-ornek.com', 'value' => 'bounce.sendertr.com', 'purpose' => 'Return-Path', 'required' => true, 'action' => 'ok', 'note' => null],
+        ]];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function webhookEvent(): array
     {
         return [
@@ -201,6 +227,7 @@ final class Fixtures
                 'subject' => 'Siparişiniz alındı', 'tags' => ['siparis'], 'metadata' => ['order_id' => '1001'], 'dsn_code' => '5.1.1',
                 'smtp_code' => '550', 'bounce_type' => 'hard', 'bounce_side' => 'recipient', 'bounce_reason' => 'user_unknown',
                 'bounce_label' => 'Alıcı adresi yok', 'error_message' => 'user unknown', 'timestamp' => '2026-09-29T10:12:03+03:00',
+                'error' => 'recipient_suppressed', 'route' => 'smtp', 'smtp_message_id' => '<abc123@magaza-ornek.com>',
             ],
         ];
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Contact.status` and of the `status` filter of GET /contacts (OpenAPI spec v1.4.0).
+ * Values of `Contact.status` and of the `status` filter of GET /contacts (OpenAPI spec v1.5.0).
  */
 enum ContactStatus: string
 {

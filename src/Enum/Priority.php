@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `SendRequest.priority` (OpenAPI spec v1.4.0).
+ * Values of `SendRequest.priority` (OpenAPI spec v1.5.0).
  */
 enum Priority: string
 {
