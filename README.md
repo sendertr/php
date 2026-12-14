@@ -5,7 +5,7 @@ SenderTR işlemsel ve pazarlama e-posta API'si için çerçeveden bağımsız PH
 - PHP 8.3, 8.4 ve 8.5
 - Varsayılan HTTP istemcisi Guzzle; istenirse herhangi bir PSR-18 istemcisi (PSR-17 fabrikalarıyla) kullanılabilir
 - İsteğe bağlı PSR-3 günlükleyici
-- [OpenAPI belirtimindeki](https://docs.sendertr.com/openapi.json) (OpenAPI 3.2.1, API sürümü 1.4.0) 44 işlem, tipli yanıt nesneleriyle; SMTP yok
+- [OpenAPI belirtimindeki](https://docs.sendertr.com/openapi.json) (OpenAPI 3.2.1, API sürümü 1.5.0) 49 işlem, tipli yanıt nesneleriyle; SMTP yok
 - Webhook imzası doğrulama (`X-SenderTR-Signature`)
 - Symfony, Laravel ya da WordPress bağımlılığı yok
 
@@ -241,6 +241,11 @@ Her `Client` aşağıdaki kaynakları sunar. Tüm yanıtlar belirtimdeki şemala
 | `webhooks()->create(url, list<WebhookEventType\|string>)` | `POST /webhooks` | `WebhookSubscription` (`secret` yalnızca bu yanıtta bir kez döner) |
 | `webhooks()->sample(?event)` | `GET /webhooks/sample` | `WebhookEvent` |
 | `webhooks()->delete(id)` | `DELETE /webhooks/{id}` | `Deletion` |
+| `domains()->list()` | `GET /domains` | `Page<Domain>` (sayfalanmaz, DNS kayıtları yok) |
+| `domains()->create(domain)` | `POST /domains` (saatte 30) | `DomainWithRecords` |
+| `domains()->get(id)` | `GET /domains/{id}` | `DomainWithRecords` |
+| `domains()->verify(id)` | `POST /domains/{id}/verify` (alan adı başına dakikada 20) | `DomainWithRecords` |
+| `domains()->delete(id)` | `DELETE /domains/{id}` | `Deletion` |
 | `ecommerce()->track(EcommerceEvent\|array)` | `POST /webhooks/ecommerce` | `EcommerceResult` |
 
 **Pazarlama** (yetkiler `contacts:*`, `lists:*`, `segments:read`, `campaigns:*`)
@@ -370,13 +375,50 @@ Sonraki sayfalar belirtimdeki `page` sorgu parametresiyle istenir; başlangıç 
 
 ### Tipli yanıtlar
 
-- Yanıt nesneleri `SenderTR\Message` (`SendResponse`, `SendRecipient`, `BatchResponse`, `BatchResult`, `Message`, `MessageEvent`, `MessageCancellation`, `RecipientForgetResult`), `SenderTR\Model` (`Template`, `TemplateSummary`, `ContentCheckResult`, `VerificationResult`, `Account`, `Suppression`, `RemovalRequest`, `WebhookSubscription`, `Contact`, `ContactBulkResult`, `MailingList`, `Segment`, `Campaign`, `EcommerceResult`, `Deletion` …) ve `SenderTR\Webhook` (`WebhookEvent`) ad alanlarındadır.
+- Yanıt nesneleri `SenderTR\Message` (`SendResponse`, `SendRecipient`, `BatchResponse`, `BatchResult`, `Message`, `MessageEvent`, `MessageCancellation`, `RecipientForgetResult`), `SenderTR\Model` (`Template`, `TemplateSummary`, `ContentCheckResult`, `VerificationResult`, `Account`, `Suppression`, `RemovalRequest`, `WebhookSubscription`, `Domain`, `DomainWithRecords`, `DomainRecord`, `DomainChecks`, `DomainYoung`, `Contact`, `ContactBulkResult`, `MailingList`, `Segment`, `Campaign`, `EcommerceResult`, `Deletion` …) ve `SenderTR\Webhook` (`WebhookEvent`) ad alanlarındadır.
 - Alan adları belirtimdeki adların camelCase hâlidir (`message_id` → `messageId`). Belirtimde `date-time` olan alanlar `DateTimeImmutable` olarak gelir; ayrıştırılamayan tarih `null` olur.
 - Doğrudan bir işlemden dönen her nesnede `requestId` (`X-Request-Id`) ve API'nin döndürdüğü ham yük `raw` bulunur. Liste öğelerinde `requestId` boştur; sayfanın kimliği `Page::result()->requestId` alanındadır.
 - `SendResponse::$recipients`: `to`, her `cc` ve her `bcc` ayrı ileti ve ayrı kredidir; her alıcının kimliği ve durumu (`queued` / `skipped` + `reason`) buradadır. `SendResponse::$replayed` ve `BatchResponse::$replayed`, yanıtın aynı `Idempotency-Key` ile verilmiş önceki yanıtın tekrarı olduğunu gösterir (yeni ileti oluşmadı).
 - `Message::$status` ve `MessageEvent::$event` enum'dur; SDK'nın bilmediği yeni bir değer gelirse enum alanı `null` olur, ham değer `rawStatus` / `rawEvent` alanında korunur. Diğer nesnelerdeki durum alanları string'dir; karşılaştırma için `SenderTR\Enum` altındaki enum'ları kullanın (`SuppressionReason::tryFrom($s->reason)`).
 - Enum'lar: `MessageStatus`, `MessageEventType`, `Priority`, `ConsentStatus` (`onay`, `ret`, `bilinmiyor`), `ConsentSource`, `ContactStatus`, `CampaignStatus`, `MessageType`, `SuppressionReason`, `SuppressionSource`, `RemovalRequestStatus`, `VerificationStatus`, `WebhookEventType`, `EcommerceEventType`.
 - `ecommerce()->track()` bazı hataları (ör. `contact_limit_reached`) 202 ve `ok: false` ile alır, çünkü mağaza platformları 4xx/5xx yanıtlarını yeniden dener; `EcommerceResult::$ok` ve `$error` alanlarını kontrol edin.
+
+### Alan adları
+
+Yetki `domains`. Alan ekleyin, `records` içindeki DNS kayıtlarını yayımlayın, `verify()` ile denetleyin; `verified` true olunca alan adı gönderime açıktır (bekleyen alan adları saatte bir de kendiliğinden denetlenir).
+
+```php
+use SenderTR\Exception\ConflictException;
+use SenderTR\Exception\RateLimitException;
+
+$domains = $registry->default()->domains();
+
+$domain = $domains->create('magaza-ornek.com');
+foreach ($domain->records as $kayit) {
+    // action: add | update (tek kaydı değiştirin) | merge (hepsini silip bunu yazın) | ok
+    printf("%s %s %s  [%s%s]\n", $kayit->type, $kayit->host, $kayit->value, $kayit->action, $kayit->required ? ', zorunlu' : '');
+}
+
+// DNS yayıldıktan sonra yoklayın (alan adı başına dakikada 20 istek).
+for ($i = 0; $i < 10 && !$domain->verified; $i++) {
+    sleep(30);
+    try {
+        $domain = $domains->verify($domain->id);
+    } catch (RateLimitException $e) {
+        sleep($e->retryAfter ?? 60);
+    }
+}
+
+echo $domain->verified ? 'Gönderime açık' : sprintf('DKIM %s, DMARC %s, SPF %s', $domain->checks?->dkim, $domain->checks?->dmarc, $domain->checks?->spf);
+
+try {
+    $domains->delete($domain->id);
+} catch (ConflictException $e) {   // 409 domain_in_use
+    echo $e->details['active_campaigns'], ' kampanya, ', $e->details['smtp_credentials'], ' SMTP kimliği bağlı';
+}
+```
+
+Hata kodları: 403 `domain_scope_restricted` (anahtarda "tüm alan adları" kapsamı yok; `AuthenticationException`), 404 `domain_not_found`, 409 `domain_exists` ve `domain_in_use` (`ConflictException`), 422 `domain_taken`, `domain_reserved`, `domain_limit_reached` (`ValidationException`). `429 recipient_rate_limited` hatasında `limit` ve `window_minutes` alanları `details` içindedir (`$e->details['window_minutes']`), bekleme süresi `$e->retryAfter`.
 
 ## Webhook imzası doğrulama
 
@@ -636,7 +678,7 @@ $fake->requests('pazarlama');   // profil başına geçmiş
 $fake->lastRequest()?->header('Idempotency-Key');
 ```
 
-Kuyruk boşsa SDK'nın uyguladığı 44 işlemin her biri için belirtimdeki şemaya uygun bir varsayılan yanıt döner: `POST /send` → `msg_fake_…` kimlikli 202, `POST /send/batch` → her iletiyi kabul eden yanıt, listeler → boş sayfa, oluşturma işlemleri → gönderilen alanları yansıtan kayıt, `GET /suppressions/{email}` → 404 `not_suppressed`. Takma ad uçları ve belgelenmemiş yollar 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
+Kuyruk boşsa SDK'nın uyguladığı 49 işlemin her biri için belirtimdeki şemaya uygun bir varsayılan yanıt döner: `POST /send` → `msg_fake_…` kimlikli 202, `POST /send/batch` → her iletiyi kabul eden yanıt, listeler → boş sayfa, oluşturma işlemleri → gönderilen alanları yansıtan kayıt, `GET /suppressions/{email}` → 404 `not_suppressed`. Takma ad uçları ve belgelenmemiş yollar 404 alır. Doğrulamalar PHPUnit kullanır (`phpunit/phpunit` kurulu olmalı). Yeniden denemeleri beklemeden test etmek için `SenderTR\Testing\FakeSleeper`'ı `ClientRegistry`'nin `sleeper` parametresine verin.
 
 ## API anahtarı güvenliği
 
