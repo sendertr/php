@@ -6,6 +6,22 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [0.2.0] - 2026-12-14
+
+OpenAPI belirtimi 1.5.0'a (`resources/openapi/1.5.0.json`) güncellendi; geriye uyumlu, yalnızca eklemeler.
+
+### Eklenenler
+
+- Alan adları kaynağı (`domains()`, yetki `domains`): `list`, `create`, `get`, `verify`, `delete`; belirtimdeki 49 işlemin tamamı (takma adlar ve `POST /webhooks/ecommerce/{token}` hariç) kapsanır.
+- Yanıt nesneleri `Model\Domain`, `DomainWithRecords`, `DomainRecord`, `DomainChecks`, `DomainYoung`.
+- Webhook olay verisinde (`WebhookEventData`) SMTP relay ön reddi için `error`, `route`, `smtpMessageId` alanları (belirtim 1.4.1).
+- `429 recipient_rate_limited` hatasında `limit` ve `window_minutes`, istisnanın `details` alanından okunur (belirtim 1.4.2); alan adı hata kodları (`domain_in_use` için `active_campaigns`, `smtp_credentials` dahil) belgelendi.
+- `FakeHttpClientFactory` alan adı uçları için varsayılan yanıtlar verir.
+
+### Değişenler
+
+- `Client::VERSION` 0.2.0, `Client::API_SPEC_VERSION` 1.5.0; belirtim anlık görüntüsü 1.4.0'dan 1.5.0'a taşındı.
+
 ## [0.1.0] - 2026-11-12
 
 İlk sürüm. SenderTR OpenAPI belirtimi 3.2.1, API sürümü 1.4.0'ı (`resources/openapi/1.4.0.json`) kapsar.

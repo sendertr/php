@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Suppression.source`: what put the address on the list (OpenAPI spec v1.4.0).
+ * Values of `Suppression.source`: what put the address on the list (OpenAPI spec v1.5.0).
  */
 enum SuppressionSource: string
 {

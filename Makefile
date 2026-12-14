@@ -22,7 +22,7 @@ RUN_OFFLINE := $(PODMAN_RUN) --network=none $(IMAGE)
 
 CS_FIXER_DIR := tools/php-cs-fixer
 SPEC_URL := https://docs.sendertr.com/openapi.json
-SPEC_VERSION ?= 1.4.0
+SPEC_VERSION ?= 1.5.0
 
 .PHONY: help image install validate cs cs-fix stan test lowest audit spec-drift ci shell clean
 

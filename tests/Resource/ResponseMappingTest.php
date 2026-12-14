@@ -311,6 +311,58 @@ final class ResponseMappingTest extends SdkTestCase
         self::assertSame('hard', $sample->data->bounceType);
         self::assertSame('5.1.1', $sample->data->dsnCode);
         self::assertSame(['order_id' => '1001'], $sample->data->metadata);
+        self::assertSame('recipient_suppressed', $sample->data->error);
+        self::assertSame('smtp', $sample->data->route);
+        self::assertSame('<abc123@magaza-ornek.com>', $sample->data->smtpMessageId);
+    }
+
+    #[Test]
+    public function domains(): void
+    {
+        $this->mock->json(200, ['data' => [Fixtures::domain()]]);
+        $this->mock->json(201, ['data' => Fixtures::domainWithRecords()]);
+        $this->mock->json(200, ['data' => Fixtures::domainWithRecords(true)]);
+
+        $client = $this->client();
+        $list = $client->domains()->list();
+        $created = $client->domains()->create('magaza-ornek.com');
+        $verified = $client->domains()->verify(12);
+
+        self::assertNull($list->meta());
+        self::assertSame('magaza-ornek.com', $list->items()[0]->domain);
+        self::assertFalse($list->items()[0]->verified);
+
+        self::assertSame(12, $created->id);
+        self::assertFalse($created->verified);
+        self::assertNull($created->verifiedAt);
+        self::assertSame('pending', $created->checks?->dkim);
+        self::assertSame('fail', $created->checks->dmarc);
+        self::assertSame('pending', $created->checks->returnPath);
+        self::assertTrue($created->returnPathRequired);
+        self::assertTrue($created->young?->isYoung);
+        self::assertSame('2026-12-30', $created->young->until?->format('Y-m-d'));
+        self::assertSame(500, $created->young->dailyCap);
+        self::assertCount(3, $created->records);
+        self::assertSame('DKIM', $created->records[0]->purpose);
+        self::assertSame('update', $created->records[1]->action);
+        self::assertSame('Mevcut kaydi degistirin.', $created->records[1]->note);
+        self::assertNull($created->records[0]->note);
+        self::assertTrue($created->records[2]->required);
+
+        self::assertTrue($verified->verified);
+        self::assertSame('verified', $verified->checks?->returnPath);
+        self::assertNotNull($verified->verifiedAt);
+    }
+
+    #[Test]
+    public function aDeletedDomainIsADeletion(): void
+    {
+        $this->mock->raw(204, '');
+
+        $deletion = $this->client()->domains()->delete(12);
+
+        self::assertTrue($deletion->deleted);
+        self::assertSame(12, $deletion->id);
     }
 
     #[Test]

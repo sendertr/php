@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Suppression.reason` and of the `reason` filter of GET /suppressions (OpenAPI spec v1.4.0).
+ * Values of `Suppression.reason` and of the `reason` filter of GET /suppressions (OpenAPI spec v1.5.0).
  */
 enum SuppressionReason: string
 {

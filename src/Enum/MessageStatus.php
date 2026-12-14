@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Enum;
 
 /**
- * Values of `Message.status` and of the `status` filter of GET /messages (OpenAPI spec v1.4.0).
+ * Values of `Message.status` and of the `status` filter of GET /messages (OpenAPI spec v1.5.0).
  */
 enum MessageStatus: string
 {

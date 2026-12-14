@@ -112,6 +112,63 @@ final class ExceptionMappingTest extends SdkTestCase
     }
 
     #[Test]
+    public function recipientRateLimitedCarriesLimitAndWindowInDetails(): void
+    {
+        $this->mock->json(429, ['error' => 'recipient_rate_limited', 'message' => 'Çok sık', 'retry_after' => 240, 'limit' => 30, 'window_minutes' => 10]);
+
+        try {
+            $this->client()->account()->me();
+            self::fail('RateLimitException expected.');
+        } catch (RateLimitException $e) {
+            self::assertSame('recipient_rate_limited', $e->errorCode);
+            self::assertSame(240, $e->retryAfter);
+            self::assertSame(30, $e->details['limit']);
+            self::assertSame(10, $e->details['window_minutes']);
+        }
+    }
+
+    #[Test]
+    public function domainInUseIsAConflictWithItsCounts(): void
+    {
+        $this->mock->json(409, ['error' => 'domain_in_use', 'message' => 'Kullanımda', 'active_campaigns' => 2, 'smtp_credentials' => 1]);
+
+        try {
+            $this->client()->domains()->delete(12);
+            self::fail('ConflictException expected.');
+        } catch (ConflictException $e) {
+            self::assertSame('domain_in_use', $e->errorCode);
+            self::assertSame(2, $e->details['active_campaigns']);
+            self::assertSame(1, $e->details['smtp_credentials']);
+        }
+    }
+
+    #[Test]
+    public function domainErrorsMapByStatus(): void
+    {
+        $this->mock->json(403, ['error' => 'domain_scope_restricted', 'message' => 'Kapsam']);
+        $this->mock->json(404, ['error' => 'domain_not_found', 'message' => 'Yok']);
+        $this->mock->json(409, ['error' => 'domain_exists', 'message' => 'Var']);
+        $this->mock->json(422, ['error' => 'domain_limit_reached', 'message' => 'Limit']);
+
+        $client = $this->client();
+        $expected = [AuthenticationException::class, NotFoundException::class, ConflictException::class, ValidationException::class];
+        $calls = [
+            static fn() => $client->domains()->create('magaza-ornek.com'),
+            static fn() => $client->domains()->get(1),
+            static fn() => $client->domains()->create('magaza-ornek.com'),
+            static fn() => $client->domains()->create('magaza-ornek.com'),
+        ];
+        foreach ($calls as $i => $call) {
+            try {
+                $call();
+                self::fail($expected[$i] . ' expected.');
+            } catch (SenderTRException $e) {
+                self::assertInstanceOf($expected[$i], $e);
+            }
+        }
+    }
+
+    #[Test]
     public function nonJsonErrorBodiesStillMapByStatus(): void
     {
         $this->mock->raw(502, '<html>Bad gateway</html>', ['X-Request-Id' => 'req_html']);
