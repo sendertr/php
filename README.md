@@ -9,9 +9,9 @@ SenderTR işlemsel ve pazarlama e-posta API'si için çerçeveden bağımsız PH
 - Webhook imzası doğrulama (`X-SenderTR-Signature`)
 - Symfony, Laravel ya da WordPress bağımlılığı yok
 
-Bu paket, `sendertr/php-symfony`, `sendertr/php-laravel` ve `sendertr/php-wordpress` paketlerinin temelidir. Bu paketlerin dayandığı genel sözleşme [aşağıda](#genel-sözleşme-aşağı-akış-paketleri-için) ayrıntılı olarak anlatılıyor.
+Bu paketin üzerine entegrasyon yazanların dayanacağı genel sözleşme [aşağıda](#genel-sözleşme-bu-paketin-üzerine-entegrasyon-yazanlar-için) ayrıntılı olarak anlatılıyor.
 
-> SenderTR API'si beta aşamasındadır; paket sürümleri `0.x` olarak kalır. Bir alt sürüm içinde (ör. `0.3.x`) yalnızca geriye uyumlu eklemeler yapılır; kırıcı değişiklikler yeni bir alt sürüm (ör. `0.4.0`) ve bir UPGRADE notuyla gelir.
+> Paket `0.x` sürümündedir. Bir alt sürüm içinde (ör. `0.3.x`) yalnızca geriye uyumlu eklemeler yapılır; kırıcı değişiklikler yeni bir alt sürüm (ör. `0.4.0`) ve bir UPGRADE notuyla gelir.
 
 ## İçindekiler
 
@@ -22,7 +22,7 @@ Bu paket, `sendertr/php-symfony`, `sendertr/php-laravel` ve `sendertr/php-wordpr
 - [Webhook imzası doğrulama](#webhook-imzası-doğrulama)
 - [Hata yönetimi](#hata-yönetimi)
 - [Yeniden deneme ve idempotency](#yeniden-deneme-ve-idempotency)
-- [Genel sözleşme (aşağı akış paketleri için)](#genel-sözleşme-aşağı-akış-paketleri-için)
+- [Genel sözleşme (bu paketin üzerine entegrasyon yazanlar için)](#genel-sözleşme-bu-paketin-üzerine-entegrasyon-yazanlar-için)
 - [FakeHttpClientFactory ile test](#fakehttpclientfactory-ile-test)
 - [API anahtarı güvenliği](#api-anahtarı-güvenliği)
 - [Geliştirme](#geliştirme)
@@ -40,6 +40,8 @@ Ek bir yapılandırma gerekmez; Guzzle paketle birlikte gelir.
 Ortamda yalnızca `SENDERTR_API_KEY` tanımlıysa (panelden üretilen `str_…` anahtarı ya da bir gönderim hesabının API anahtarı):
 
 ```php
+require __DIR__ . '/vendor/autoload.php';
+
 use SenderTR\ClientRegistry;
 use SenderTR\EnvProfileResolver;
 use SenderTR\Message\SendRequest;
@@ -47,23 +49,23 @@ use SenderTR\Message\SendRequest;
 $sendertr = (new ClientRegistry(new EnvProfileResolver()))->default();
 
 $response = $sendertr->messages()->send(new SendRequest(
-    to: 'ayse@example.com',
+    to: 'alici@example.com',
     subject: 'Siparişiniz alındı',
     html: '<p>Merhaba Ayşe, siparişiniz yola çıktı.</p>',
-    fromEmail: 'siparis@magaza.com.tr',
+    fromEmail: 'bildirim@firmaniz.com.tr',
 ));
 
 echo $response->id;     // msg_01K6PZ3Q9E8W2V7XJ4N0B5C8RD
 echo $response->status; // queued
 ```
 
-> Örneklerdeki `example.com` adresleri yer tutucudur: API, ayrılmış alan adlarındaki alıcıları `422 recipient_domain_reserved` ile reddeder. İlk denemeyi kendi adresinize yapın.
+> `alici@example.com` yerine kendi adresinizi yazın; ayrılmış alan adları `422 recipient_domain_reserved` döner. `firmaniz.com.tr` yerine de doğruladığınız alan adını kullanın.
 
 ## Profiller: dört kullanım seviyesi
 
-Bir **profil**, tek bir SenderTR API anahtarı ve onun ayarlarıdır (`SenderTR\Profile`). Profil adları dört paketin (bu çekirdek, Symfony, Laravel, WordPress) tamamında ortaktır ve çekirdek bir ada pakete özgü bir anlam yüklemez.
+Bir **profil**, tek bir SenderTR API anahtarı ve onun ayarlarıdır (`SenderTR\Profile`). Paket profil adlarına özel bir anlam yüklemez.
 
-> **Ad önerisi:** Profillerinize, kullanıcıların SenderTR panelinde gördüğü gönderim hesabı adlarını verin (ör. panelde "transactional" ve "pazarlama" adlı iki gönderim hesabı varsa profiller de `transactional` ve `pazarlama` olsun). Böylece aynı ad Laravel yapılandırmasında, Symfony'de ve WordPress eklentisinde aynı hesabı gösterir.
+> **Ad önerisi:** Profillerinize, kullanıcıların SenderTR panelinde gördüğü gönderim hesabı adlarını verin (ör. panelde "transactional" ve "pazarlama" adlı iki gönderim hesabı varsa profiller de `transactional` ve `pazarlama` olsun). Böylece aynı ad paneldeki ve uygulamanızdaki aynı hesabı gösterir.
 
 ### Profil ayarları
 
@@ -93,7 +95,7 @@ $profile = Profile::fromArray('transactional', [
     'timeout' => 10,
     'retry' => ['max_attempts' => 3],
     'defaults' => [
-        'from_email' => 'noreply@magaza.com.tr',
+        'from_email' => 'bildirim@firmaniz.com.tr',
         'from_name' => 'Mağaza',
         'track_clicks' => false,
     ],
@@ -285,7 +287,7 @@ use SenderTR\Enum\ConsentStatus;
 use SenderTR\Model\ContactRequest;
 
 $contact = $client->contacts()->upsert(new ContactRequest(
-    email: 'ayse@example.com',
+    email: 'alici@example.com',
     firstName: 'Ayşe',
     lastName: 'Yılmaz',
     listIds: [3],
@@ -308,10 +310,10 @@ use SenderTR\Message\Attachment;
 use SenderTR\Message\SendRequest;
 
 $request = SendRequest::builder()
-    ->to('ayse@example.com')
+    ->to('alici@example.com')
     ->template('siparis-olusturuldu', ['ad' => 'Ayşe', 'siparis_no' => '1001'])
-    ->from('siparis@magaza.com.tr', 'Mağaza')
-    ->replyTo('destek@magaza.com.tr')
+    ->from('bildirim@firmaniz.com.tr', 'Mağaza')
+    ->replyTo('destek@firmaniz.com.tr')
     ->attach(Attachment::fromPath('/tmp/fatura-1001.pdf'))
     ->tag('siparis')
     ->metadata(['siparis_id' => 1001])
@@ -357,7 +359,7 @@ $batch = $client->messages()->sendBatch(
         new SendRequest(to: 'a@example.com', variables: ['ad' => 'Ali']),
         new SendRequest(to: 'b@example.com', variables: ['ad' => 'Berna']),
     ],
-    defaults: new SendRequest(template: 'hosgeldin', fromEmail: 'merhaba@magaza.com.tr'),
+    defaults: new SendRequest(template: 'hosgeldin', fromEmail: 'bildirim@firmaniz.com.tr'),
 );
 
 $batch->accepted;   // kabul edilen ileti sayısı
@@ -401,14 +403,14 @@ foreach ($page as $message) {   // tüm sayfalar, tembel: sonraki sayfa yalnızc
 }
 ```
 
-`to` (tam alıcı adresi), `tag` ve `subject` süzgeçleri son 30 günde arar: `messages()->list(to: 'ayse@example.com', tag: 'siparis')`. Tarih aralığının sonu `to` değil `toDate`'tir.
+`to` (tam alıcı adresi), `tag` ve `subject` süzgeçleri son 30 günde arar: `messages()->list(to: 'alici@example.com', tag: 'siparis')`. Tarih aralığının sonu `to` değil `toDate`'tir.
 
 Sonraki sayfalar belirtimdeki `page` sorgu parametresiyle istenir; başlangıç sayfasını `page:` argümanıyla verebilirsiniz. Sayfalama `meta` nesnesi olmayan listeler (`GET /templates`, `GET /webhooks`) tek sayfadır. Öğelerin taşımadığı ek alanlar (ör. `GET /messages` yanıtındaki `meta.retention_months`) her sayfanın `result()` nesnesinde durur.
 
 ### Tipli yanıtlar
 
 - Yanıt nesneleri `SenderTR\Message` (`SendResponse`, `SendRecipient`, `BatchResponse`, `BatchResult`, `Message`, `MessageEvent`, `MessageCancellation`, `RecipientForgetResult`), `SenderTR\Model` (`Stats`, `AccountPlan`, `AccountLimits`, `AccountUsage`, `Template`, `TemplateSummary`, `ContentCheckResult`, `VerificationResult`, `Account`, `Suppression`, `RemovalRequest`, `WebhookSubscription`, `Domain`, `DomainWithRecords`, `DomainRecord`, `DomainChecks`, `DomainYoung`, `Contact`, `ContactBulkResult`, `MailingList`, `Segment`, `Campaign`, `EcommerceResult`, `Deletion` …) ve `SenderTR\Webhook` (`WebhookEvent`) ad alanlarındadır.
-- Alan adları belirtimdeki adların camelCase hâlidir (`message_id` → `messageId`). Belirtimde `date-time` olan alanlar `DateTimeImmutable` olarak gelir; ayrıştırılamayan tarih `null` olur.
+- Alan adları belirtimdeki adların camelCase halidir (`message_id` → `messageId`). Belirtimde `date-time` olan alanlar `DateTimeImmutable` olarak gelir; ayrıştırılamayan tarih `null` olur.
 - Doğrudan bir işlemden dönen her nesnede `requestId` (`X-Request-Id`) ve API'nin döndürdüğü ham yük `raw` bulunur. Liste öğelerinde `requestId` boştur; sayfanın kimliği `Page::result()->requestId` alanındadır.
 - `SendResponse::$recipients`: `to`, her `cc` ve her `bcc` ayrı ileti ve ayrı kredidir; her alıcının kimliği ve durumu (`queued` / `skipped` / `failed` + `reason`) buradadır. `SendResponse::$replayed` ve `BatchResponse::$replayed`, yanıtın aynı `Idempotency-Key` ile verilmiş önceki yanıtın tekrarı olduğunu gösterir (yeni ileti oluşmadı).
 - `Message::$status` ve `MessageEvent::$event` enum'dur; SDK'nın bilmediği yeni bir değer gelirse enum alanı `null` olur, ham değer `rawStatus` / `rawEvent` alanında korunur. Diğer nesnelerdeki durum alanları string'dir; karşılaştırma için `SenderTR\Enum` altındaki enum'ları kullanın (`SuppressionReason::tryFrom($s->reason)`).
@@ -431,7 +433,7 @@ use SenderTR\Exception\RateLimitException;
 
 $domains = $registry->default()->domains();
 
-$domain = $domains->create('magaza-ornek.com');
+$domain = $domains->create('firmaniz.com.tr');
 foreach ($domain->records as $kayit) {
     // action: add | update (tek kaydı değiştirin) | merge (hepsini silip bunu yazın) | ok
     printf("%s %s %s  [%s%s]\n", $kayit->type, $kayit->host, $kayit->value, $kayit->action, $kayit->required ? ', zorunlu' : '');
@@ -463,17 +465,19 @@ Hata kodları: 403 `domain_scope_restricted` (anahtarda "tüm alan adları" kaps
 SenderTR, abone olduğunuz olaylarda sunucunuza `X-SenderTR-Signature: t=<unix>,v1=<hex>` başlığıyla istek gönderir; `v1 = HMAC-SHA256(t + "." + ham gövde, secret)`. `SenderTR\Webhook\WebhookSignature` imzayı sabit zamanlı karşılaştırmayla doğrular ve zaman damgası 5 dakikadan (ayarlanabilir) eski ya da ileri olan istekleri reddeder.
 
 ```php
+require __DIR__ . '/vendor/autoload.php';
+
 use SenderTR\Exception\WebhookSignatureException;
 use SenderTR\Webhook\WebhookSignature;
 
-// secret: webhooks()->create() yanıtında bir kez döner; profilde `webhook_secret` olarak saklayın.
-$verifier = WebhookSignature::fromProfile($registry->get('default')->profile());
+// secret: webhooks()->create() yanıtında bir kez döner; ortam değişkeninde saklayın.
+$verifier = new WebhookSignature(getenv('SENDERTR_WEBHOOK_SECRET'));
 
 $rawBody = file_get_contents('php://input');   // JSON çözmeden önceki ham gövde
 try {
     $event = $verifier->parseEvent($rawBody, $_SERVER['HTTP_X_SENDERTR_SIGNATURE'] ?? null);
 } catch (WebhookSignatureException) {
-    http_response_code(400);
+    http_response_code(401);
     exit;
 }
 
@@ -485,6 +489,7 @@ try {
 http_response_code(200);   // hızlıca 2xx dönün, işi kuyrukta yapın
 ```
 
+- `WebhookSignature::fromProfile($profile)` yalnızca profilde `webhook_secret` verildiğinde çalışır (`Profile::fromArray()` ile); `EnvProfileResolver` bunu ortamdan okumaz.
 - API yalnızca `X-SenderTR-Signature` gönderir; eski `X-Webhook-Signature` başlığı 1 Aralık 2026'da kaldırıldı.
 - Teslim en az bir kez yapılır ve sıra garantisi yoktur: `id` ile tekilleştirin, sıralama için `data->timestamp` kullanın.
 - `WebhookSignature::sign($secret, $govde, $zaman)` kendi uç noktanızı test etmek için geçerli bir başlık üretir; `webhooks()->sample($olay)` her olay türü için örnek gövde döner.
@@ -501,7 +506,7 @@ Tüm istisnalar `SenderTR\Exception\ExceptionInterface`'i uygular. API hataları
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
 | `IdempotencyKeyReusedException` | 409 + `idempotency_key_reused` (`ConflictException`'dan türer) |
-| `IdempotencyInProgressException` | 409 + `idempotency_in_progress`: aynı anahtarlı istek hâlâ işleniyor (`ConflictException`'dan türer) |
+| `IdempotencyInProgressException` | 409 + `idempotency_in_progress`: aynı anahtarlı istek hala işleniyor (`ConflictException`'dan türer) |
 | `ValidationException` | 422; `errors` alan başına mesajlar |
 | `RateLimitException` | 429; `retryAfter` saniye |
 | `ServerException` | 5xx (`queue_unavailable`: ileti kuyruğa alınamadı, gönderilmedi) |
@@ -538,7 +543,7 @@ try {
 Yeniden deneme **varsayılan olarak kapalıdır**. Profilde `retry.max_attempts` 1'den büyükse:
 
 - **429** her işlem için yeniden denenir; gövdedeki `retry_after` (yoksa `Retry-After` başlığı) kadar beklenir, ikisi de yoksa üstel bekleme. 60 saniyeden uzun bir bekleme (ör. günlük limit) beklenmez, `RateLimitException` hemen fırlatılır.
-- **409 `idempotency_in_progress`** (aynı anahtarlı ilk istek hâlâ işleniyor) aynı anahtarla, üstel beklemeyle yeniden denenir.
+- **409 `idempotency_in_progress`** (aynı anahtarlı ilk istek hala işleniyor) aynı anahtarla, üstel beklemeyle yeniden denenir.
 - **5xx ve ağ hataları** yalnızca `GET` istekleri ile `Idempotency-Key` taşıyan istekler (`POST /send`, `POST /send/batch`) için yeniden denenir. Diğer yazma işlemleri (`/verify`, `/contacts`, …) iki kez işlenmesin diye yeniden denenmez.
 - Bekleme: 0,5 sn, 1 sn, 2 sn, … en çok 8 sn.
 - Anahtar verilmemişse her mantıksal `send`/`sendBatch` çağrısı için bir `Idempotency-Key` (UUID v4) üretilir ve o çağrının tüm denemelerinde **aynen** gönderilir. Yeni bir çağrı yeni bir anahtar alır.
@@ -551,13 +556,13 @@ $client->messages()->send($request, idempotencyKey: 'siparis-1001-onay');
 
 Aynı anahtar farklı bir gövdeyle kullanılırsa API `409 idempotency_key_reused` döner (`IdempotencyKeyReusedException`). Anahtar en çok 128 yazdırılabilir ASCII karakter olmalıdır. `Idempotency-Key` yalnızca `POST /send` ve `POST /send/batch` işlemlerinde gönderilir.
 
-## Genel sözleşme (aşağı akış paketleri için)
+## Genel sözleşme (bu paketin üzerine entegrasyon yazanlar için)
 
-Bu bölüm `sendertr/php-symfony`, `sendertr/php-laravel`, `sendertr/php-wordpress` ve benzeri entegrasyonları yazanlar içindir. Buradaki öğelerde aynı alt sürüm içinde (ör. `0.3.x`) yalnızca eklemeler yapılır.
+Bu bölüm, paketi bir çerçeveye ya da uygulamaya bağlayan entegrasyonları yazanlar içindir. Buradaki öğelerde aynı alt sürüm içinde (ör. `0.3.x`) yalnızca eklemeler yapılır.
 
 ### `SenderTR\Profile`
 
-`readonly` sınıf; alanlar: `name`, `apiKey`, `baseUrl`, `timeout`, `retry` (`RetryConfig`, `maxAttempts`), `defaults` (`ProfileDefaults`: `fromEmail`, `fromName`, `replyTo`, `tags`, `metadata`, `trackOpens`, `trackClicks`, `priority`), `splitRecipients`, `webhookSecret` (null olabilir, ileride kullanılmak üzere ayrıldı).
+`readonly` sınıf; alanlar: `name`, `apiKey`, `baseUrl`, `timeout`, `retry` (`RetryConfig`, `maxAttempts`), `defaults` (`ProfileDefaults`: `fromEmail`, `fromName`, `replyTo`, `tags`, `metadata`, `trackOpens`, `trackClicks`, `priority`), `splitRecipients`, `webhookSecret` (null olabilir; `WebhookSignature::fromProfile()` kullanır).
 
 Çerçeve yapılandırmanız `Profile::fromArray()` anahtarlarını aynen kullanmalı:
 
@@ -590,7 +595,7 @@ interface HttpClientFactory
 }
 ```
 
-Varsayılan uygulama `GuzzleHttpClientFactory`'dir ve profilin `timeout` değerini uygular (ek Guzzle seçenekleri yapıcıya verilebilir). Çerçeve paketleri bunu kendi HTTP istemcileriyle uygular. Uyulması gerekenler:
+Varsayılan uygulama `GuzzleHttpClientFactory`'dir ve profilin `timeout` değerini uygular (ek Guzzle seçenekleri yapıcıya verilebilir). Çerçeve entegrasyonları bunu kendi HTTP istemcileriyle uygulayabilir. Uyulması gerekenler:
 
 - İstemci **her HTTP durumu için** bir yanıt döndürmeli, 4xx/5xx'te istisna fırlatmamalı; ağ hatasında `NetworkExceptionInterface` fırlatmalı.
 - İstemci kendisi yeniden denememeli; yeniden deneme ve hata eşleme **yalnızca çekirdektedir**.
@@ -637,7 +642,7 @@ Değişmez DTO + `SendRequest::builder()` / `toBuilder()`; `fromArray()` / `toAr
 
 ### `SenderTR\Mail\HeaderOptions`
 
-E-postadaki `X-SenderTR-*` başlıklarını (büyük/küçük harf duyarsız) tipli gönderim seçeneklerine çevirir. Symfony taşıyıcısı ve WordPress eklentisi bunu kullanır; böylece ileti başına seçenekler her yerde aynı davranır.
+E-postadaki `X-SenderTR-*` başlıklarını (büyük/küçük harf duyarsız) tipli gönderim seçeneklerine çevirir. E-posta taşıyıcısı yazan entegrasyonlar bunu kullanırsa ileti başına seçenekler her yerde aynı davranır.
 
 | Başlık | Değer | Alan |
 |---|---|---|
@@ -685,7 +690,7 @@ if ($outcome->isSplit()) {
 
 ### `SenderTR\Testing\FakeHttpClientFactory`
 
-Aşağıda anlatılıyor; Laravel'in `SenderTR::fake()` gibi kullanıcıya dönük sahteleri bunun üzerine kurulur.
+Aşağıda anlatılıyor; entegrasyonunuzun kullanıcıya dönük sahtelerini bunun üzerine kurabilirsiniz.
 
 ## FakeHttpClientFactory ile test
 
@@ -710,7 +715,7 @@ $fake->queueNetworkError('Connection refused', profile: 'pazarlama');
 
 // ... test edilen kod ...
 
-$fake->assertSent(fn (RecordedRequest $r) => $r->is('POST', '/send') && $r->json()['to'] === 'ayse@example.com');
+$fake->assertSent(fn (RecordedRequest $r) => $r->is('POST', '/send') && $r->json()['to'] === 'alici@example.com');
 $fake->assertSentWithProfile('pazarlama');
 $fake->assertSentCount(2);
 $fake->assertNothingSent();
