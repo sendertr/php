@@ -11,7 +11,7 @@ SenderTR işlemsel ve pazarlama e-posta API'si için çerçeveden bağımsız PH
 
 Bu paket, `sendertr/php-symfony`, `sendertr/php-laravel` ve `sendertr/php-wordpress` paketlerinin temelidir. Bu paketlerin dayandığı genel sözleşme [aşağıda](#genel-sözleşme-aşağı-akış-paketleri-için) ayrıntılı olarak anlatılıyor.
 
-> SenderTR API'si beta aşamasındadır; paket sürümleri `0.x` olarak kalır. `0.1.x` içinde yalnızca geriye uyumlu eklemeler yapılır, kırıcı değişiklikler `0.2.0` ve bir UPGRADE notuyla gelir.
+> SenderTR API'si beta aşamasındadır; paket sürümleri `0.x` olarak kalır. Bir alt sürüm içinde (ör. `0.3.x`) yalnızca geriye uyumlu eklemeler yapılır; kırıcı değişiklikler yeni bir alt sürüm (ör. `0.4.0`) ve bir UPGRADE notuyla gelir.
 
 ## İçindekiler
 
@@ -553,7 +553,7 @@ Aynı anahtar farklı bir gövdeyle kullanılırsa API `409 idempotency_key_reus
 
 ## Genel sözleşme (aşağı akış paketleri için)
 
-Bu bölüm `sendertr/php-symfony`, `sendertr/php-laravel`, `sendertr/php-wordpress` ve benzeri entegrasyonları yazanlar içindir. Buradaki her öğe `0.1.0` ile gelir; `0.1.x` içinde yalnızca eklemeler yapılır.
+Bu bölüm `sendertr/php-symfony`, `sendertr/php-laravel`, `sendertr/php-wordpress` ve benzeri entegrasyonları yazanlar içindir. Buradaki öğelerde aynı alt sürüm içinde (ör. `0.3.x`) yalnızca eklemeler yapılır.
 
 ### `SenderTR\Profile`
 
