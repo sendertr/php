@@ -7,8 +7,13 @@ namespace SenderTR\Webhook;
 use SenderTR\Internal\Data;
 
 /**
- * The `data` object of a webhook event (the `WebhookEventData` schema). Which
- * fields are set depends on the event type. $error, $route and
+ * The `data` object of a webhook event (the `WebhookEventData`,
+ * `WebhookCampaignEventData` and `WebhookDomainEventData` schemas). Which
+ * fields are set depends on the event type and on $source (`transactional`,
+ * `campaign` or `automation`; absent on `domain.verified`). $domainId, $domain
+ * and $verifiedAt belong to `domain.verified`; $reporter, and the deprecated
+ * $type and $transactionalId, to transactional `complained` events. $error,
+ * $route and
  * $smtpMessageId are set on `failed` events for a pre-send rejection by the
  * SMTP relay ($error: machine code such as `insufficient_credit`,
  * `recipient_suppressed`, `domain_not_allowed`, or `rejected`; $route: `smtp`;
@@ -44,6 +49,12 @@ final readonly class WebhookEventData
         public ?string $smtpMessageId = null,
         public ?string $timestamp = null,
         public array $raw = [],
+        public ?string $reporter = null,
+        public ?string $type = null,
+        public ?string $transactionalId = null,
+        public ?int $domainId = null,
+        public ?string $domain = null,
+        public ?\DateTimeImmutable $verifiedAt = null,
     ) {}
 
     /**
@@ -74,6 +85,12 @@ final readonly class WebhookEventData
             smtpMessageId: Data::string($data, 'smtp_message_id'),
             timestamp: Data::string($data, 'timestamp'),
             raw: Data::stringKeys($data),
+            reporter: Data::string($data, 'reporter'),
+            type: Data::string($data, 'type'),
+            transactionalId: Data::string($data, 'transactional_id'),
+            domainId: Data::int($data, 'domain_id'),
+            domain: Data::string($data, 'domain'),
+            verifiedAt: Data::dateTime($data, 'verified_at'),
         );
     }
 }

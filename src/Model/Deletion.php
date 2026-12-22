@@ -8,9 +8,10 @@ use SenderTR\Internal\Data;
 
 /**
  * The result of a delete operation: DELETE /templates/{key} (the
- * `TemplateDeleted` schema, $key set), DELETE /contacts/{id} and
- * DELETE /lists/{id} (the `Deleted` schema, $id set) and DELETE /webhooks/{id}
- * (204 without a body, $id set from the request).
+ * `TemplateDeleted` schema, $key set), DELETE /contacts/{id},
+ * DELETE /lists/{id} and DELETE /campaigns/{id} (the `Deleted` schema, $id
+ * set), and DELETE /webhooks/{id} and /domains/{id} (204 without a body, $id
+ * set from the request).
  */
 final readonly class Deletion
 {

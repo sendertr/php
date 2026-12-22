@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Message;
 
 use SenderTR\Internal\Data;
+use SenderTR\Response\Warning;
 
 /**
  * The response of POST /send/batch (the `BatchResponse` schema). The API
@@ -17,6 +18,8 @@ final readonly class BatchResponse
      * @param list<BatchResult>    $results one per message, in request order
      * @param array<string, mixed> $raw
      * @param bool                 $replayed true when the API replayed an earlier response for the same Idempotency-Key
+     * @param list<Warning>        $warnings unknown fields of `defaults` or of the request body; per-message
+     *                                       warnings are on each result
      */
     public function __construct(
         public int $accepted,
@@ -25,6 +28,7 @@ final readonly class BatchResponse
         public ?string $requestId = null,
         public array $raw = [],
         public bool $replayed = false,
+        public array $warnings = [],
     ) {}
 
     /**
@@ -39,6 +43,7 @@ final readonly class BatchResponse
             requestId: $requestId,
             raw: Data::stringKeys($data),
             replayed: $replayed,
+            warnings: Warning::listFrom($data),
         );
     }
 

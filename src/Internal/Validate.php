@@ -88,6 +88,30 @@ final class Validate
     }
 
     /**
+     * Template variables: the API takes flat keys with a string, number,
+     * boolean or null value.
+     *
+     * @param array<mixed> $values
+     *
+     * @return array<string, string|int|float|bool|null>
+     */
+    public static function scalarMap(array $values, string $what): array
+    {
+        $result = [];
+        foreach ($values as $key => $value) {
+            if (!\is_string($key) || ($value !== null && !\is_scalar($value)) || (\is_float($value) && !is_finite($value))) {
+                throw new InvalidArgumentException(\sprintf(
+                    '%s must be an object with string keys and string, number, boolean or null values.',
+                    $what,
+                ));
+            }
+            $result[$key] = $value;
+        }
+
+        return $result;
+    }
+
+    /**
      * @param array<mixed> $values
      *
      * @return array<string, mixed>

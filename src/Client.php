@@ -28,6 +28,7 @@ use SenderTR\Resource\Segments;
 use SenderTR\Resource\Suppressions;
 use SenderTR\Resource\Templates;
 use SenderTR\Resource\Webhooks;
+use SenderTR\Response\Warning;
 
 /**
  * An immutable API client bound to one profile, with no global state.
@@ -37,9 +38,9 @@ use SenderTR\Resource\Webhooks;
  */
 final class Client
 {
-    public const string VERSION = '0.2.0';
+    public const string VERSION = '0.3.0';
     /** The OpenAPI spec version (info.version) this SDK version implements. */
-    public const string API_SPEC_VERSION = '1.5.0';
+    public const string API_SPEC_VERSION = '1.11.0';
     public const int VERIFY_BULK_LIMIT = 100;
 
     private const array CONTENT_CHECK_FIELDS = ['subject', 'html', 'text', 'from_email', 'from_name', 'reply_to', 'to'];
@@ -155,7 +156,9 @@ final class Client
     }
 
     /**
-     * POST /verify: verifies one address (ability `verify`, 1 credit).
+     * POST /verify: verifies one address (ability `verify`, 1 credit). A free
+     * verification allowance, if any, is used first. The API may take up to
+     * 25 seconds.
      */
     public function verify(string $email): VerificationResult
     {
@@ -166,7 +169,11 @@ final class Client
 
     /**
      * POST /verify/bulk: verifies up to 100 addresses (ability `verify`, 1
-     * credit per address, all charged up front).
+     * credit per distinct address, all charged up front). There is one result
+     * per address, in order; see VerificationResult::$charged and $warnings.
+     *
+     * The API may take up to 45 seconds, longer than the default profile
+     * timeout of 30 seconds: raise the timeout for bulk verification.
      *
      * @param list<string> $emails
      *
@@ -179,10 +186,23 @@ final class Client
 
         $response = $this->transport->send('POST', '/verify/bulk', body: ['emails' => $emails]);
 
+        $payload = $response->object('POST /verify/bulk');
+
+        $warnings = [];
+        foreach (Warning::listFrom($payload) as $warning) {
+            if ($warning->index !== null) {
+                $warnings[$warning->index][] = $warning;
+            }
+        }
+
+        $index = 0;
+
         return Data::objects(
-            $response->object('POST /verify/bulk'),
+            $payload,
             'results',
-            static fn(array $item): VerificationResult => VerificationResult::fromArray($item, $response->requestId),
+            static function (array $item) use ($response, $warnings, &$index): VerificationResult {
+                return VerificationResult::fromArray($item, $response->requestId, $warnings[$index++] ?? []);
+            },
         );
     }
 

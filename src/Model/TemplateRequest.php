@@ -11,6 +11,10 @@ use SenderTR\Internal\Validate;
  * Request body of POST /templates (the `TemplateCreateRequest` schema: key,
  * name, subject and html or text are required) and of PUT /templates/{key}
  * (the `TemplateVersionRequest` schema: every field optional, key not sent).
+ *
+ * For PUT, a null property is not sent, so the active version's value is kept.
+ * To clear from_email, from_name, reply_to, html or text pass an empty string
+ * (html or text must remain; the subject cannot be cleared).
  */
 final readonly class TemplateRequest
 {

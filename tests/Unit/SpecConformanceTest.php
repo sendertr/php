@@ -13,6 +13,7 @@ use SenderTR\Message;
 use SenderTR\Model;
 use SenderTR\Resource;
 use SenderTR\Response\PageMeta;
+use SenderTR\Response\Warning;
 use SenderTR\Testing\FakeHttpClientFactory;
 use SenderTR\Tests\Resource\OperationsTest;
 use SenderTR\Webhook;
@@ -34,6 +35,45 @@ final class SpecConformanceTest extends TestCase
         'POST /email/verify' => 'alias of POST /verify',
         'GET /account' => 'alias of GET /me',
         'POST /webhooks/ecommerce/{token}' => 'key-in-URL endpoint for store platforms, no X-Api-Key',
+    ];
+
+    /**
+     * Component schemas that have no response DTO or field list of their own.
+     */
+    private const array SCHEMAS_WITHOUT_A_DTO = [
+        'Attachment' => 'request part, Message\Attachment',
+        'BatchMessage' => 'subset of SendRequest without cc, bcc and attachments',
+        'BatchRequest' => 'built by Messages::sendBatch()',
+        'BatchResultAccepted' => 'SendAccepted fields, mapped by Message\BatchResult',
+        'CampaignList' => 'list envelope, Response\Page',
+        'ContactBulkRequest' => 'built by Contacts::bulkUpsert()',
+        'ContactList' => 'list envelope, Response\Page',
+        'DomainList' => 'list envelope, Response\Page',
+        'Error' => 'mapped to exceptions',
+        'ShortError' => 'mapped to exceptions',
+        'MailingListCreate' => 'named arguments of Lists::create()',
+        'MailingListItem' => 'envelope of MailingList',
+        'MailingListList' => 'list envelope, Response\Page',
+        'MessageList' => 'list envelope, Response\Page',
+        'RecipientForgetRequest' => 'argument of Recipients::forget()',
+        'RemovalRequestCreate' => 'arguments of Suppressions::requestRemoval()',
+        'RemovalRequestList' => 'list envelope, Response\Page',
+        'SegmentCondition' => 'part of Segment::$rules, an array',
+        'SegmentRuleGroup' => 'part of Segment::$rules, an array',
+        'SegmentItem' => 'envelope of Segment',
+        'SegmentList' => 'list envelope, Response\Page',
+        'SuppressionCreate' => 'arguments of Suppressions::create()',
+        'SuppressionList' => 'list envelope, Response\Page',
+        'TemplateDeleted' => 'mapped by Model\Deletion',
+        'Deleted' => 'mapped by Model\Deletion',
+        'TemplateList' => 'list envelope, Response\Page',
+        'VerifyRequest' => 'argument of Client::verify()',
+        'VerifyBulkRequest' => 'argument of Client::verifyBulk()',
+        'VerifyBulkResult' => 'returned as list<VerificationResult>',
+        'WebhookSample' => 'list of WebhookEvent',
+        'WebhookSubscriptionCreate' => 'arguments of Webhooks::create()',
+        'WebhookSubscriptionUpdate' => 'arguments of Webhooks::update()',
+        'WebhookSubscriptionList' => 'list envelope, Response\Page',
     ];
 
     /** @var array<string, mixed>|null */
@@ -150,10 +190,31 @@ final class SpecConformanceTest extends TestCase
         yield 'Template.versions[]' => [$s . 'Template/properties/versions/items', Model\TemplateVersion::class, []];
         yield 'ContentCheckResult' => [$s . 'ContentCheckResult', Model\ContentCheckResult::class, ['filtre' => 'filter']];
         yield 'ContentCheckResult.checks[]' => [$s . 'ContentCheckResult/properties/checks/items', Model\ContentCheckItem::class, []];
-        yield 'VerificationResult' => [$s . 'VerificationResult', Model\VerificationResult::class, []];
+        yield 'VerificationResult' => [$s . 'VerificationResult', Model\VerificationResult::class, ['kod' => 'code']];
         yield 'Account.account' => [$s . 'Account/properties/account', Model\Account::class, []];
         yield 'Account.credits' => [$s . 'Account/properties/credits', Model\Account::class, ['balance' => 'creditBalance', 'expires_at' => 'creditsExpireAt', 'lots' => 'creditLots']];
         yield 'Account (top level)' => [$s . 'Account', Model\Account::class, ['account' => 'id', 'credits' => 'creditBalance']];
+        yield 'Account.plan' => [$s . 'Account/properties/plan', Model\AccountPlan::class, []];
+        yield 'Account.limits' => [$s . 'Account/properties/limits', Model\AccountLimits::class, []];
+        yield 'Account.usage' => [$s . 'Account/properties/usage', Model\AccountUsage::class, []];
+        yield 'Stats' => [$s . 'Stats', Model\Stats::class, []];
+        yield 'Stats.transactional' => [$s . 'Stats/properties/transactional', Model\TransactionalStats::class, []];
+        yield 'Stats.transactional.rates' => [$s . 'Stats/properties/transactional/properties/rates', Model\StatsRates::class, []];
+        yield 'SendWarning' => [$s . 'SendWarning', Warning::class, []];
+        yield 'QueryWarning' => [$s . 'QueryWarning', Warning::class, []];
+        yield 'VerifyWarning' => [$s . 'VerifyWarning', Warning::class, []];
+        yield 'VerifyBulkWarning' => [$s . 'VerifyBulkWarning', Warning::class, []];
+        yield 'WebhookWarning' => [$s . 'WebhookWarning', Warning::class, []];
+        yield 'ContactWarning' => [$s . 'ContactWarning', Warning::class, []];
+        yield 'ContactBulkWarning' => [$s . 'ContactBulkWarning', Warning::class, []];
+        yield 'VerifyBulkItem' => [$s . 'VerifyBulkItem', Model\VerificationResult::class, ['kod' => 'code']];
+        yield 'ContactItem' => [$s . 'ContactItem', Model\Contact::class, ['data' => 'id']];
+        yield 'CampaignItem' => [$s . 'CampaignItem', Model\Campaign::class, ['data' => 'id']];
+        yield 'WebhookSubscriptionCreatedResponse' => [$s . 'WebhookSubscriptionCreatedResponse', Model\WebhookSubscription::class, ['data' => 'id']];
+        yield 'WebhookSubscriptionExisting' => [$s . 'WebhookSubscriptionExisting', Model\WebhookSubscription::class, ['data' => 'id']];
+        yield 'WebhookSubscriptionResponse' => [$s . 'WebhookSubscriptionResponse', Model\WebhookSubscription::class, ['data' => 'id']];
+        yield 'WebhookCampaignEventData' => [$s . 'WebhookCampaignEventData', Webhook\WebhookEventData::class, []];
+        yield 'WebhookDomainEventData' => [$s . 'WebhookDomainEventData', Webhook\WebhookEventData::class, []];
         yield 'Account.credits.lots[]' => [$s . 'Account/properties/credits/properties/lots/items', Model\CreditLot::class, []];
         yield 'Suppression' => [$s . 'Suppression', Model\Suppression::class, []];
         yield 'RemovalRequest' => [$s . 'RemovalRequest', Model\RemovalRequest::class, []];
@@ -214,6 +275,9 @@ final class SpecConformanceTest extends TestCase
         yield 'MessageEventType' => [Enum\MessageEventType::class, $s . 'MessageEvent/properties/event'];
         yield 'WebhookEventType' => [Enum\WebhookEventType::class, $s . 'WebhookEvent/properties/event'];
         yield 'WebhookEventType (subscription)' => [Enum\WebhookEventType::class, $s . 'WebhookSubscriptionCreate/properties/events/items'];
+        yield 'WebhookEventType (update)' => [Enum\WebhookEventType::class, $s . 'WebhookSubscriptionUpdate/properties/events/items'];
+        yield 'WebhookEventType (sample)' => [Enum\WebhookEventType::class, '#/paths/~1webhooks~1sample/get/parameters/0/schema'];
+        yield 'VerificationStatus (bulk)' => [Enum\VerificationStatus::class, $s . 'VerifyBulkItem/properties/result'];
         yield 'SuppressionReason' => [Enum\SuppressionReason::class, $s . 'Suppression/properties/reason'];
         yield 'SuppressionReason (filter)' => [Enum\SuppressionReason::class, '#/paths/~1suppressions/get/parameters/1/schema'];
         yield 'SuppressionSource' => [Enum\SuppressionSource::class, $s . 'Suppression/properties/source'];
@@ -262,6 +326,7 @@ final class SpecConformanceTest extends TestCase
         yield 'PUT /contacts/{id}' => [Resource\Contacts::class, 'UPDATE_FIELDS', $s . 'ContactUpdate'];
         yield 'PUT /lists/{id}' => [Resource\Lists::class, 'UPDATE_FIELDS', $s . 'MailingListUpdate'];
         yield 'POST /campaigns' => [Resource\Campaigns::class, 'CREATE_FIELDS', $s . 'CampaignCreate'];
+        yield 'PUT /campaigns/{id}' => [Resource\Campaigns::class, 'UPDATE_FIELDS', $s . 'CampaignUpdate'];
         yield 'POST /webhooks/ecommerce' => [Resource\Ecommerce::class, 'FIELDS', $s . 'EcommerceEvent'];
         yield 'POST /check/content' => [Client::class, 'CONTENT_CHECK_FIELDS', $s . 'ContentCheckRequest'];
     }
@@ -318,7 +383,7 @@ final class SpecConformanceTest extends TestCase
             $s . 'ContactUpdate',
         ];
         yield 'CampaignCreate' => [
-            (new Model\CampaignRequest('N', 'S', 'f@example.com', 'F', 'r@example.com', '<p>h</p>', Enum\MessageType::Marketing, 3, [1], [2]))->toArray(),
+            (new Model\CampaignRequest('N', 'S', 'f@example.com', 'F', 'r@example.com', '<p>h</p>', Enum\MessageType::Marketing, 3, [1], [2], 'P', 4))->toArray(),
             $s . 'CampaignCreate',
         ];
         yield 'ContentCheckRequest' => [
@@ -359,6 +424,74 @@ final class SpecConformanceTest extends TestCase
         foreach ($required as $field) {
             self::assertIsString($field);
             self::assertArrayHasKey($field, $body, $pointer . ' requires ' . $field);
+        }
+    }
+
+    #[Test]
+    public function everyComponentSchemaIsCheckedOrDeliberatelyLeftOut(): void
+    {
+        $pointers = [];
+        foreach (self::responseSchemas() as [$pointer]) {
+            $pointers[] = $pointer;
+        }
+        foreach (self::requestFieldLists() as [, , $pointer]) {
+            $pointers[] = $pointer;
+        }
+        foreach (self::requestBodies() as [, $pointer]) {
+            $pointers[] = $pointer;
+        }
+        $checked = array_map(static fn(string $pointer): string => explode('/', $pointer)[3], $pointers);
+
+        $schemas = self::at('#/components/schemas');
+        self::assertIsArray($schemas);
+        $names = array_map(strval(...), array_keys($schemas));
+
+        self::assertSame([], array_values(array_diff($names, $checked, array_keys(self::SCHEMAS_WITHOUT_A_DTO))), 'Schemas the SDK does not follow.');
+        self::assertSame([], array_values(array_diff(array_keys(self::SCHEMAS_WITHOUT_A_DTO), $names)), 'SCHEMAS_WITHOUT_A_DTO lists a schema the spec no longer has.');
+    }
+
+    #[Test]
+    public function everyQueryParameterIsAnArgumentOfItsMethod(): void
+    {
+        $methods = [
+            '/messages' => [Resource\Messages::class, 'list'],
+            '/stats' => [Resource\Messages::class, 'stats'],
+            '/suppressions' => [Resource\Suppressions::class, 'list'],
+            '/suppressions/removal-requests' => [Resource\Suppressions::class, 'removalRequests'],
+            '/webhooks/sample' => [Resource\Webhooks::class, 'samples'],
+            '/contacts' => [Resource\Contacts::class, 'list'],
+            '/lists' => [Resource\Lists::class, 'list'],
+            '/segments' => [Resource\Segments::class, 'list'],
+            '/campaigns' => [Resource\Campaigns::class, 'list'],
+        ];
+        $renamed = ['to_date' => 'toDate', 'per_page' => 'perPage', 'list_id' => 'listId'];
+        $paths = self::at('#/paths');
+        self::assertIsArray($paths);
+
+        foreach ($paths as $path => $item) {
+            self::assertIsArray($item);
+            $get = $item['get'] ?? null;
+            if (!\is_array($get) || !\is_array($get['parameters'] ?? null)) {
+                continue;
+            }
+            foreach ($get['parameters'] as $parameter) {
+                self::assertIsArray($parameter);
+                if (\is_string($parameter['$ref'] ?? null)) {
+                    $parameter = self::at($parameter['$ref']);
+                    self::assertIsArray($parameter);
+                }
+                if (($parameter['in'] ?? null) !== 'query') {
+                    continue;
+                }
+                $name = $parameter['name'] ?? null;
+                self::assertIsString($name);
+                self::assertArrayHasKey($path, $methods, 'GET ' . $path . ' takes query parameters.');
+                $arguments = array_map(
+                    static fn(\ReflectionParameter $p): string => $p->getName(),
+                    (new \ReflectionMethod($methods[$path][0], $methods[$path][1]))->getParameters(),
+                );
+                self::assertContains($renamed[$name] ?? $name, $arguments, \sprintf('GET %s?%s', $path, $name));
+            }
         }
     }
 

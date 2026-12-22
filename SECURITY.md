@@ -2,11 +2,11 @@
 
 ## Desteklenen sürümler
 
-SenderTR API'si beta aşamasındadır. Güvenlik düzeltmeleri yalnızca en son `0.x` ara sürümüne (şu an `0.1.x`) yapılır.
+SenderTR API'si beta aşamasındadır. Güvenlik düzeltmeleri yalnızca en son `0.x` ara sürümüne (şu an `0.3.x`) yapılır.
 
 | Sürüm | Destekleniyor |
 |---|---|
-| 0.1.x | Evet |
+| 0.3.x | Evet |
 
 ## Güvenlik açığı bildirme
 

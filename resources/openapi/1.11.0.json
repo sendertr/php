@@ -5,8 +5,8 @@
   "info": {
     "title": "SenderTR API",
     "summary": "İşlemsel e-posta, doğrulama ve pazarlama API'si",
-    "version": "1.5.0",
-    "description": "SenderTR işlemsel e-posta, doğrulama ve pazarlama API'si. Kimlik: `X-Api-Key` başlığı (panelde üretilen `str_…` anahtar ya da gönderim hesabının API anahtarı); `Authorization: Bearer` de kabul edilir. Tüm istek ve yanıt gövdeleri JSON'dur. Tüm hatalar `{error, message}` zarfıyla ve koda göre ek alanlarla döner. Her yanıtta `X-Request-Id` başlığı vardır. Zaman alanları Europe/Istanbul (+03:00) ISO 8601. Sayfalı listeler `page` ve `per_page` parametreleriyle gezilir.",
+    "version": "1.11.0",
+    "description": "SenderTR işlemsel e-posta, doğrulama ve pazarlama API'si. Kimlik: `X-Api-Key` başlığı (panelde üretilen `str_…` anahtar ya da gönderim hesabının API anahtarı); `Authorization: Bearer` de kabul edilir. Tüm istek ve yanıt gövdeleri JSON'dur. Tüm hatalar `{error, message}` zarfıyla ve koda göre ek alanlarla döner. Her yanıtta `X-Request-Id` başlığı vardır. Hız sınırı kimliği doğrulanmış isteklerde hesap başına sayılır (aynı hesabın tüm anahtarları ve IP adresleri tek kovayı paylaşır); kimliği doğrulanamayan istekler IP adresi başına sınırlanır. 405 ve tanımsız rota 404 mesajları Türkçedir (`method_not_allowed`, `not_found`). Zaman alanları Europe/Istanbul (+03:00) ISO 8601. Sayfalı listeler `page` ve `per_page` parametreleriyle gezilir.",
     "contact": {
       "name": "SenderTR Destek",
       "email": "destek@sendertr.com",
@@ -68,7 +68,7 @@
       "parent": "Gönderim",
       "kind": "nav",
       "summary": "Sürümlü şablonlar",
-      "description": "Gönderimde `template` anahtarıyla kullanılan sürümlü şablonlar. Yetki: `templates`.",
+      "description": "Gönderimde `template` anahtarıyla kullanılan sürümlü şablonlar; panelden (İşlemsel e-posta › Şablonlar) ya da API'den yönetilir, ikisi aynı şablondur. Şablon yönetimi için `templates` yetkisi gerekir; şablonla gönderim için `send` yeterlidir.",
       "externalDocs": {
         "url": "https://docs.sendertr.com/#api-gelistirici"
       }
@@ -94,7 +94,7 @@
       "name": "Doğrulama",
       "kind": "nav",
       "summary": "E-posta doğrulama",
-      "description": "Söz dizimi, MX, SMTP, geçici servis, rol adresi, catch-all ve spam-trap kontrolü. Adres başına 1 kredi.",
+      "description": "Söz dizimi, MX, SMTP, geçici servis, rol adresi, catch-all, KEP ve spam-tuzağı adı kontrolü. Adres başına 1 kredi.",
       "externalDocs": {
         "url": "https://docs.sendertr.com/#api-verify"
       }
@@ -103,7 +103,7 @@
       "name": "Engel listesi",
       "kind": "nav",
       "summary": "Engellenen adresler",
-      "description": "Hesabın engel listesini okuma. Yetki: `send`.",
+      "description": "Hesabın engel listesini okuma ve yönetme. Okuma: `suppressions:read` (`send` kapsar); ekleme, kaldırma ve talep: `send`.",
       "externalDocs": {
         "url": "https://docs.sendertr.com/#api-suppressions"
       }
@@ -150,7 +150,7 @@
       "parent": "Pazarlama",
       "kind": "nav",
       "summary": "Kampanya ve taslaklar",
-      "description": "Yetki: `campaigns:read`, `campaigns:write`. API yalnız taslak oluşturur; gönderim panelden onaylanır."
+      "description": "Yetki: `campaigns:read`, `campaigns:write`. API yalnız taslak oluşturur, günceller ve siler; gönderim panelden onaylanır."
     },
     {
       "name": "Webhook'lar",
@@ -234,7 +234,7 @@
           "Idempotency-Key"
         ],
         "summary": "İşlemsel e-posta gönder",
-        "description": "Tek alıcıya işlemsel e-posta gönderir. Yetki: `send`. Hız: dakikada 300 istek. Her alıcı (`to`, her `cc`, her `bcc`) ayrı ileti ve ayrı kredidir. Ön kontroller sırası ve hata kodları: https://docs.sendertr.com/#api-transactional",
+        "description": "Tek alıcıya işlemsel e-posta gönderir. Yetki: `send`. Hız: dakikada 300 istek. `to` tek adres olmalıdır (dizi `422`). Her alıcı (`to`, her `cc`, her `bcc`) ayrı ileti ve ayrı kredidir. Bilinmeyen alanlar yok sayılır ve yanıtta `warnings` döner. Planlı gönderim yalnız `send_at` ile yapılır; `scheduled_at` gibi adlar ve ek/cc/bcc içeren iletide `send_at` `422` alır. Şablonla gönderimde (`template`, `variables`) değeri gelmeyen değişken, iç içe değer ve şablondan alınan eş alan `warnings` ile bildirilir; şablonla gönderim için `send` yetkisi yeterlidir. Kuyruktaki planlı iletiler de kullanılabilir krediden düşülerek denetlenir. Yalnız 2xx yanıtlar `Idempotency-Key` ile saklanır; 4xx sonrası aynı anahtarla yeniden denenebilir. Alıcı `example.com` gibi ayrılmış bir alan adındaysa istek `422 recipient_domain_reserved` ile reddedilir; ilk denemeyi kendi adresinize yapın. İleti kuyruğa alınamazsa `503 queue_unavailable` döner ve gönderilmez; `cc`/`bcc`/ek içeren istekte yalnız bazı kopyalar alınamazsa `202` döner, o kopyalar `recipients[]` içinde `status: failed`, `reason: queue_unavailable` ile gelir. Ön kontroller sırası ve hata kodları: https://docs.sendertr.com/#api-transactional",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-transactional"
         },
@@ -257,8 +257,8 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "to": "musteri@ornek.com.tr",
-                    "from_email": "siparis@sirketiniz.com",
+                    "to": "alici@example.com",
+                    "from_email": "siparis@firmaniz.com.tr",
                     "subject": "Siparişiniz alındı (#10234)",
                     "html": "<p>Teşekkürler!</p>",
                     "tags": [
@@ -326,6 +326,9 @@
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
           },
           "5XX": {
             "$ref": "#/components/responses/ServerError"
@@ -416,6 +419,9 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           },
+          "503": {
+            "$ref": "#/components/responses/QueueUnavailable"
+          },
           "5XX": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -431,7 +437,7 @@
           "Idempotency-Key"
         ],
         "summary": "Toplu işlemsel gönderim (500)",
-        "description": "Tek istekte 500 iletiye kadar. Her ileti bağımsız değerlendirilir; yanıt her zaman 200 ve her iletinin sonucu `results` içinde. Yetki: `send`. Hız: dakikada 60 istek.",
+        "description": "Tek istekte 500 iletiye kadar. Her ileti bağımsız değerlendirilir; istek geçerliyse yanıt, kısmi ret olsa bile 200 ve her iletinin sonucu `results` içinde. İstek düzeyinde `401`, `403`, `409` (Idempotency-Key çakışması), `422` (`messages` eksik ya da 500'ü aşıyor, `unsupported_in_batch`, `defaults` içinde zamanlama adı) ve `429` dönebilir; kredi, engel listesi ve limit retleri ileti sonucudur. Kısmi retli 200 yanıt `Idempotency-Key` ile saklanır: reddedilen iletileri YENİ bir anahtarla gönderin. Şablon değişkeni uyarıları ilgili iletinin `results[i].warnings` alanındadır. Kuyruğa alınamayan ileti `success: false`, `error: queue_unavailable` ile döner (yanıt yine 200); yalnız bu iletileri yeniden gönderin. Yetki: `send`. Hız: dakikada 60 istek.",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-transactional"
         },
@@ -461,14 +467,14 @@
                     },
                     "messages": [
                       {
-                        "to": "ayse@ornek.com.tr",
+                        "to": "ayse@example.com",
                         "variables": {
                           "ad": "Ayşe",
                           "no": "1001"
                         }
                       },
                       {
-                        "to": "ali@ornek.com.tr",
+                        "to": "ali@example.com",
                         "variables": {
                           "ad": "Ali",
                           "no": "1002"
@@ -508,7 +514,7 @@
                           "index": 0,
                           "success": true,
                           "id": "msg_01K6Q0A3ZK8Y1C2D3E4F5G6H7J",
-                          "message_id": "…@alanadiniz.com",
+                          "message_id": "…@firmaniz.com.tr",
                           "status": "queued",
                           "priority": "normal",
                           "expires_at": "2026-11-11T14:05:10+03:00"
@@ -517,7 +523,7 @@
                           "index": 1,
                           "success": false,
                           "error": "recipient_suppressed",
-                          "message": "Bu alıcı suppression listesinde (hard_bounce).",
+                          "message": "Bu alıcı engel listenizde (kalıcı geri dönme).",
                           "suppression_reason": "hard_bounce"
                         }
                       ]
@@ -604,7 +610,7 @@
                           "index": 0,
                           "success": true,
                           "id": "msg_01K6Q0A3ZK8Y1C2D3E4F5G6H7J",
-                          "message_id": "…@alanadiniz.com",
+                          "message_id": "…@firmaniz.com.tr",
                           "status": "queued",
                           "priority": "normal",
                           "expires_at": "2026-11-11T14:05:10+03:00"
@@ -613,7 +619,7 @@
                           "index": 1,
                           "success": false,
                           "error": "recipient_suppressed",
-                          "message": "Bu alıcı suppression listesinde (hard_bounce).",
+                          "message": "Bu alıcı engel listenizde (kalıcı geri dönme).",
                           "suppression_reason": "hard_bounce"
                         }
                       ]
@@ -651,7 +657,7 @@
           "İletiler"
         ],
         "summary": "İleti listesi",
-        "description": "İşlemsel iletileri yeniden eskiye sayfalı listeler; plan penceresiyle (`meta.retention_months`) sınırlıdır. Yetki: `send`.",
+        "description": "İşlemsel iletileri yeniden eskiye sayfalı listeler; plan penceresiyle (`meta.retention_months`) sınırlıdır. `to`, `tag` ve `subject` araması son 30 günü kapsar (`meta.search_days`). Tanınmayan parametre yok sayılır ve yanıtta `warnings` döner. Yetki: `messages:read` (`send` kapsar).",
         "parameters": [
           {
             "name": "status",
@@ -693,6 +699,36 @@
               "format": "date"
             },
             "description": "Bu güne kadar (dahil)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 254
+            },
+            "description": "Alıcı adresi (tam eşleşme). Tarih yazılırsa yok sayılır ve uyarı döner; bitiş tarihi `to_date`'tir."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "`tags` içinde bu etiket olan iletiler."
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Konuda geçen metin."
           },
           {
             "name": "per_page",
@@ -746,6 +782,72 @@
         }
       }
     },
+    "/stats": {
+      "get": {
+        "operationId": "getStats",
+        "tags": [
+          "İletiler"
+        ],
+        "summary": "İşlemsel gönderim özeti",
+        "description": "Son `days` günün (bugün dahil) işlemsel (API ve SMTP) sayıları ve oranları; 1 dakikaya kadar gecikmeli olabilir. Alan adıyla sınırlı anahtar yalnız izinli alan adlarını sayar. Kampanya sayıları `GET /campaigns/{id}` yanıtındadır. Yetki: `messages:read` (`send` kapsar).",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30
+            }
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Özet",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stats"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/messages/{id}": {
       "parameters": [
         {
@@ -758,7 +860,7 @@
           "İletiler"
         ],
         "summary": "İleti durumu ve olay zaman çizelgesi",
-        "description": "Alan adıyla sınırlı anahtar yalnız izinli alan adlarından gönderilmiş iletileri görür. Yetki: `send`.",
+        "description": "Alan adıyla sınırlı anahtar yalnız izinli alan adlarından gönderilmiş iletileri görür. Yetki: `messages:read` (`send` kapsar).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -853,7 +955,7 @@
           "Alıcı verisi"
         ],
         "summary": "Tek alıcının işlemsel kayıtlarını sil",
-        "description": "Kullanıcınız hesabını sildiğinde o adrese ait teslim kayıtlarını, olay çizelgesini, açılma/tıklama olaylarını, webhook kayıtlarını, geri dönme bildirimlerini ve doğrulama sonuçlarını siler; kredi hareketlerindeki adres maskelenir. Kalanlar: engel listesi, 5651 sayılı Kanun gereği 2 yıl tutulan trafik kayıtları, gönderim karar kayıtları ve Kişiler kaydı. Teslimi süren iletiler atlanır (`skipped_in_progress`). Adres URL'de değil gövdede gönderilir. Yetki: `send`. Hız: dakikada 30.",
+        "description": "Kullanıcınız hesabını sildiğinde o adrese ait teslim kayıtlarını, olay çizelgesini, açılma/tıklama olaylarını, webhook kayıtlarını, geri dönme bildirimlerini ve doğrulama sonuçlarını siler; kredi hareketlerindeki adres maskelenir. Son 48 saatin kayıtlarında adres, konu ve `metadata` hemen silinir, anonim kalan kayıt 48 saati dolunca silinir (`anonymized`). İçerik incelemesinde bekleyen ileti karara kadar, en çok 30 gün kalır (`review_pending`). Alan adıyla sınırlı anahtar yalnız o alan adlarından gönderilen kayıtları işler (`not_processed_for_restricted_key`). Kalanlar: engel listesi, 5651 sayılı Kanun gereği 2 yıl tutulan trafik kayıtları, gönderim karar kayıtları ve Kişiler kaydı. Teslimi süren iletiler atlanır (`skipped_in_progress`). Adres URL'de değil gövdede gönderilir. Yetki: `send`. Hız: dakikada 30.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1089,7 +1191,7 @@
           "İşlemsel şablonlar"
         ],
         "summary": "Yeni sürüm oluştur ve etkinleştir",
-        "description": "Verilmeyen alanlar etkin sürümden devralınır. Yetki: `templates`.",
+        "description": "Her kayıt yeni sürüm açar ve onu hemen etkin yapar (50 sürüm dolunca etkin olmayan en eski sürüm silinir; etkin sürüm silinmez). İstekte olmayan alan korunur; `null`/`\"\"` gelen alan temizlenir (`subject` temizlenemez). İçerik aynıysa yeni sürüm açılmaz, `data.unchanged: true` döner. Doğrulama mesajları Türkçe ve alan anahtarlıdır. Yetki: `templates`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -1341,7 +1443,7 @@
           "Kredi harcar"
         ],
         "summary": "E-posta doğrula",
-        "description": "Tek adresi doğrular. Yetki: `verify`. 1 kredi; kredi doğrulamadan önce düşer.",
+        "description": "Tek adresi doğrular. Yetki: `verify`. 1 kredi. Sözdizimi hatası `422` döner. Önce tek seferlik ücretsiz doğrulama hakkı kullanılır, sonra bakiye; hakla yapılan doğrulama kredi hareketlerinde görünmez. Kredi doğrulamadan önce düşer; `unknown` dahil bulunan her sonuç ücretlidir. Yoklama alıcının posta sunucusuna 25. porttan bağlanır. Süre bütçesi: tek adreste 25 sn, toplu istekte istek başına 45 sn; bütçe dolarsa yoklanamayan adres `result: unknown`, `kod: sure_doldu`, `charged: false` döner ve kredisi iade edilir. Ayrılmış alan adları (`example.com` gibi) `invalid` döner ve kredi düşer; uyarı verilir. Sonuç hesabın doğrulama geçmişine yazılır; adres hesabın kişileri arasındaysa kişinin doğrulama durumu güncellenir, kişi API ile kapatılmaz. Gönderim geçmişi sinyali yalnız aynı hesabın kişilerinden okunur.",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-verify"
         },
@@ -1361,7 +1463,7 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "email": "test@ornek.com.tr"
+                    "email": "ayse@firmaniz.com.tr"
                   }
                 }
               }
@@ -1385,16 +1487,18 @@
                   "ornek": {
                     "summary": "Örnek",
                     "dataValue": {
-                      "email": "test@ornek.com.tr",
+                      "email": "ayse@firmaniz.com.tr",
                       "result": "valid",
                       "score": 95,
                       "mx_found": true,
                       "smtp_check": true,
-                      "smtp_message": "250 OK",
+                      "smtp_message": "250 2.1.5 OK",
                       "is_disposable": false,
                       "is_role_based": false,
                       "is_catch_all": false,
-                      "is_spam_trap": false
+                      "is_spam_trap": false,
+                      "kod": "kabul",
+                      "charged": true
                     }
                   }
                 }
@@ -1464,16 +1568,18 @@
                   "ornek": {
                     "summary": "Örnek",
                     "dataValue": {
-                      "email": "test@ornek.com.tr",
+                      "email": "ayse@firmaniz.com.tr",
                       "result": "valid",
                       "score": 95,
                       "mx_found": true,
                       "smtp_check": true,
-                      "smtp_message": "250 OK",
+                      "smtp_message": "250 2.1.5 OK",
                       "is_disposable": false,
                       "is_role_based": false,
                       "is_catch_all": false,
-                      "is_spam_trap": false
+                      "is_spam_trap": false,
+                      "kod": "kabul",
+                      "charged": true
                     }
                   }
                 }
@@ -1509,7 +1615,7 @@
           "Kredi harcar"
         ],
         "summary": "Toplu doğrulama (100)",
-        "description": "İstek başına en çok 100 adres; adres başına 1 kredi, tümü önceden düşer. Yetki: `verify`.",
+        "description": "İstek başına en çok 100 adres, senkron; tekil adres başına 1 kredi, tümü önceden düşer. `422` yalnız yapısal hatada (dizi değil, boş ya da 100'den fazla); mesaj `emails[1] (2. adres): …` biçimindedir. Sözdizimi hatalı öğe isteği bozmaz: `invalid`, `kod: sozdizimi`, `charged: false` ve `message` ile döner. Tekrarlı adres bir kez ücretlenir; tekrar `charged: false` ve uyarı taşır. Toplu istekte süre dolarsa tek bir iade hareketi yazılır. Yetki: `verify`. Önce tek seferlik ücretsiz doğrulama hakkı kullanılır, sonra bakiye; hakla yapılan doğrulama kredi hareketlerinde görünmez. Kredi doğrulamadan önce düşer; `unknown` dahil bulunan her sonuç ücretlidir. Yoklama alıcının posta sunucusuna 25. porttan bağlanır. Süre bütçesi: tek adreste 25 sn, toplu istekte istek başına 45 sn; bütçe dolarsa yoklanamayan adres `result: unknown`, `kod: sure_doldu`, `charged: false` döner ve kredisi iade edilir. Ayrılmış alan adları (`example.com` gibi) `invalid` döner ve kredi düşer; uyarı verilir. Sonuç hesabın doğrulama geçmişine yazılır; adres hesabın kişileri arasındaysa kişinin doğrulama durumu güncellenir, kişi API ile kapatılmaz. Gönderim geçmişi sinyali yalnız aynı hesabın kişilerinden okunur.",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-verify"
         },
@@ -1530,8 +1636,9 @@
                   "summary": "Örnek",
                   "dataValue": {
                     "emails": [
-                      "a@ornek.com.tr",
-                      "b@ornek.com.tr"
+                      "ayse@firmaniz.com.tr",
+                      "AYSE@firmaniz.com.tr",
+                      "gecersiz"
                     ]
                   }
                 }
@@ -1551,6 +1658,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VerifyBulkResult"
+                },
+                "examples": {
+                  "ornek": {
+                    "summary": "Örnek",
+                    "dataValue": {
+                      "results": [
+                        {
+                          "email": "ayse@firmaniz.com.tr",
+                          "result": "valid",
+                          "score": 95,
+                          "mx_found": true,
+                          "smtp_check": true,
+                          "smtp_message": "250 2.1.5 OK",
+                          "is_disposable": false,
+                          "is_role_based": false,
+                          "is_catch_all": false,
+                          "is_spam_trap": false,
+                          "kod": "kabul",
+                          "charged": true
+                        },
+                        {
+                          "email": "ayse@firmaniz.com.tr",
+                          "result": "valid",
+                          "score": 95,
+                          "mx_found": true,
+                          "smtp_check": true,
+                          "smtp_message": "250 2.1.5 OK",
+                          "is_disposable": false,
+                          "is_role_based": false,
+                          "is_catch_all": false,
+                          "is_spam_trap": false,
+                          "kod": "kabul",
+                          "charged": false
+                        },
+                        {
+                          "email": "gecersiz",
+                          "result": "invalid",
+                          "score": 0,
+                          "mx_found": false,
+                          "smtp_check": false,
+                          "smtp_message": null,
+                          "is_disposable": false,
+                          "is_role_based": false,
+                          "is_catch_all": false,
+                          "is_spam_trap": false,
+                          "kod": "sozdizimi",
+                          "charged": false,
+                          "message": "emails[2] (3. adres): geçerli bir e-posta adresi değil"
+                        }
+                      ],
+                      "warnings": [
+                        {
+                          "index": 1,
+                          "field": "emails[1]",
+                          "message": "Tekrarlı adres; bir kez ücretlendi."
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1584,7 +1750,7 @@
           "Otomasyon platformları"
         ],
         "summary": "Hesap bilgisi",
-        "description": "Anahtarın ait olduğu hesabı, kredi paketlerini, doğrulanmış alan adlarını ve yetkileri döner. Yetki gerektirmez; bağlantı testi için.",
+        "description": "Anahtarın ait olduğu hesabı, kredi paketlerini, doğrulanmış alan adlarını, yetkileri, planı ve işlemsel gönderim limitiyle kullanımını döner. Yetki gerektirmez; bağlantı testi için.",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#otomasyon-platformlari"
         },
@@ -1638,13 +1804,25 @@
                           ]
                         },
                         "sending_domains": [
-                          "firmaniz.com"
+                          "example.com"
                         ],
                         "abilities": [
                           "send",
                           "contacts:write",
                           "webhooks"
-                        ]
+                        ],
+                        "plan": {
+                          "code": "free",
+                          "name": "Ücretsiz"
+                        },
+                        "limits": {
+                          "transactional_daily": 1000,
+                          "transactional_monthly": 30000
+                        },
+                        "usage": {
+                          "transactional_today": 120,
+                          "transactional_this_month": 2450
+                        }
                       }
                     }
                   }
@@ -1726,13 +1904,25 @@
                           ]
                         },
                         "sending_domains": [
-                          "firmaniz.com"
+                          "example.com"
                         ],
                         "abilities": [
                           "send",
                           "contacts:write",
                           "webhooks"
-                        ]
+                        ],
+                        "plan": {
+                          "code": "free",
+                          "name": "Ücretsiz"
+                        },
+                        "limits": {
+                          "transactional_daily": 1000,
+                          "transactional_monthly": 30000
+                        },
+                        "usage": {
+                          "transactional_today": 120,
+                          "transactional_this_month": 2450
+                        }
                       }
                     }
                   }
@@ -1782,7 +1972,7 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "email": "kullanici@ornek.com.tr",
+                    "email": "kullanici@example.com",
                     "note": "Telefonla e-posta istemediğini bildirdi"
                   }
                 }
@@ -1860,7 +2050,7 @@
           "Engel listesi"
         ],
         "summary": "Engel listesi",
-        "description": "Yeniden eskiye. Yetki: `send`.",
+        "description": "Yeniden eskiye. Yetki: `suppressions:read` (`send` kapsar).",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-suppressions"
         },
@@ -1960,7 +2150,7 @@
           "Engel listesi"
         ],
         "summary": "Tek adresin engel durumu",
-        "description": "Listede değilse `404 not_suppressed`. Yetki: `send`.",
+        "description": "Listede değilse `404 not_suppressed`. Yetki: `suppressions:read` (`send` kapsar).",
         "parameters": [
           {
             "$ref": "#/components/parameters/SuppressionEmail"
@@ -2016,7 +2206,7 @@
           "Engel listesi"
         ],
         "summary": "Kendi eklediğiniz engeli kaldır",
-        "description": "Yalnız panelden ya da API ile sizin eklediğiniz elle engel (`reason: manual`, `source: musteri|api`) kaldırılır; diğer engeller için çıkarma talebi gönderin (`422 not_removable`). Listede değilse `404 not_suppressed`. Yetki: `send`.",
+        "description": "Yalnız panelden ya da API ile sizin eklediğiniz elle engel (`reason: manual`, `source: musteri|api`) kaldırılır; diğer engeller için çıkarma talebi gönderin (`422 not_removable`). Listede değilse `404 not_suppressed`. Kişi daha önce abonelikten çıktıysa ya da süreli bir engel sürüyorsa o engel kalır ve `remaining_suppression` içinde döner. Yetki: `send`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/SuppressionEmail"
@@ -2069,7 +2259,7 @@
           "Çıkarma talepleri"
         ],
         "summary": "Çıkarma talepleri",
-        "description": "Yetki: `send`.",
+        "description": "Yetki: `suppressions:read` (`send` kapsar).",
         "parameters": [
           {
             "name": "status",
@@ -2158,7 +2348,7 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "email": "kullanici@ornek.com.tr",
+                    "email": "kullanici@example.com",
                     "note": "Kullanıcı posta kutusunu düzeltti"
                   }
                 }
@@ -2254,7 +2444,7 @@
           "Çıkarma talepleri"
         ],
         "summary": "Talep durumu",
-        "description": "Yetki: `send`.",
+        "description": "Yetki: `suppressions:read` (`send` kapsar).",
         "parameters": [
           {
             "$ref": "#/components/parameters/RemovalRequestId"
@@ -2356,7 +2546,7 @@
           "Otomasyon platformları"
         ],
         "summary": "Abonelik oluştur",
-        "description": "İmza anahtarı (`secret`) yalnız bu yanıtta bir kez döner. Hesap başına en çok 25 etkin abonelik (`422 limit_reached`). Yetki: `webhooks`.",
+        "description": "İmza anahtarı (`secret`) yalnız `201` yanıtında bir kez döner. Hesap başına en çok 25 etkin abonelik (`422 limit_reached`). Adres `https://` ile başlamalıdır. Etkin bir kayıtla aynı adres ve aynı olaylarla istek yeni kayıt açmaz: `200`, var olan kayıt, `secret` yok, `warnings` içinde uyarı. Olaylar kısmen çakışıyorsa `201` ve `warnings` döner. Bilinmeyen alanlar da `warnings` ile bildirilir. Yetki: `webhooks`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -2373,7 +2563,7 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "url": "https://sizin-sunucunuz.com/webhooks/sendertr",
+                    "url": "https://example.com/webhooks/sendertr",
                     "events": [
                       "bounced",
                       "clicked"
@@ -2385,6 +2575,22 @@
           }
         },
         "responses": {
+          "200": {
+            "summary": "Aynı abonelik zaten var",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionExisting"
+                }
+              }
+            },
+            "description": "Aynı adres ve olaylarla etkin kayıt var; `secret` dönmez."
+          },
           "201": {
             "summary": "Oluşturuldu",
             "headers": {
@@ -2395,15 +2601,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/WebhookSubscriptionCreated"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
+                  "$ref": "#/components/schemas/WebhookSubscriptionCreatedResponse"
                 }
               }
             }
@@ -2434,7 +2632,7 @@
           "Otomasyon platformları"
         ],
         "summary": "Örnek olay",
-        "description": "Gerçek webhook ile aynı şemada örnek olay (alan eşlemesi için). Yetki: `webhooks`.",
+        "description": "Gerçek webhook zarfıyla (`event`, `id`, `timestamp`, `data`) aynı örnek olay; `id` değeri `evt_ornek_<olay>`. İki kaynaklı olaylarda işlemsel ve kampanya örneği birlikte gelir. Yetki: `webhooks`.",
         "parameters": [
           {
             "name": "event",
@@ -2451,7 +2649,8 @@
                 "complained",
                 "expired",
                 "deferred",
-                "failed"
+                "failed",
+                "domain.verified"
               ],
               "default": "delivered"
             }
@@ -2495,6 +2694,133 @@
       }
     },
     "/webhooks/{id}": {
+      "get": {
+        "operationId": "getWebhook",
+        "tags": [
+          "Webhook abonelikleri",
+          "Otomasyon platformları"
+        ],
+        "summary": "Tek abonelik",
+        "description": "Gizli anahtar dönmez. Yetki: `webhooks`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Abonelik",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebhookSubscription"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWebhook",
+        "tags": [
+          "Webhook abonelikleri",
+          "Otomasyon platformları"
+        ],
+        "summary": "Aboneliği güncelle",
+        "description": "Yalnız gönderilen alan değişir; `secret` aynı kalır. Kapanmış abonelik `is_active: true` ile açılır ve `fail_count` sıfırlanır. En çok 25 etkin abonelik (`422 limit_reached`); etkin bir kayıtla aynı adres ve olaylar `422 validation_failed`. Yetki: `webhooks`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSubscriptionUpdate"
+              },
+              "examples": {
+                "ornek": {
+                  "summary": "Örnek",
+                  "dataValue": {
+                    "is_active": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "summary": "Güncellendi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
       "delete": {
         "operationId": "deleteWebhook",
         "tags": [
@@ -2849,7 +3175,7 @@
                   "summary": "Örnek",
                   "dataValue": {
                     "event": "order.completed",
-                    "email": "musteri@ornek.com.tr",
+                    "email": "musteri@example.com",
                     "data": {
                       "order_id": "10234",
                       "total": 499.9,
@@ -3073,7 +3399,7 @@
           "Kişiler"
         ],
         "summary": "Kişileri listele",
-        "description": "Yeniden eskiye. Yetki: `contacts:read`.",
+        "description": "Yeniden eskiye. Yetki: `contacts:read`. `search` e-posta, ad ve soyadda arar; `%`, `_` ve `\\` joker sayılmaz, düz karakter olarak aranır.",
         "parameters": [
           {
             "name": "list_id",
@@ -3158,7 +3484,7 @@
           "Kişiler"
         ],
         "summary": "Kişi ekle ya da güncelle",
-        "description": "E-postaya göre upsert: yeni kişi 201, var olan 200. Plan kişi limiti yalnız yeni kişiye uygulanır (`422 contact_limit_reached`). Yetki: `contacts:write`.",
+        "description": "E-postaya göre upsert: yeni kişi 201, var olan 200. Plan kişi limiti yalnız yeni kişiye uygulanır (`422 contact_limit_reached`). Yetki: `contacts:write`. Kaynak: `source=api` yalnız yeni kişide yazılır. İzin: API kaydı onay sayılmaz; `consent_status` gönderilmezse izin `bilinmiyor` kalır (sıkı izin ayarı açık hesapta bu kişiye ticari ileti gitmez). Çift onay e-postası gönderilmez; izni siz toplar ve `consent_*` alanlarıyla bildirirsiniz. `consent_ip` isteği ileten sunucunun IP adresidir. Ret koruması: ret bildirmiş (abonelikten çıkmış, şikayet etmiş ya da izni `ret`) kişinin izni yalnız `consent_source=iys` ve dolu `consent_ref` birlikte gelirse onaya çevrilir; `manual` bu korumayı aşmaz. Uygulanmayan değişiklik hata vermez, `warnings` döner. `custom_fields` birleştirilmez, tümüyle değişir. Uyarılar yanıtta `warnings: [{field, message}]` olarak gelir.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -3175,7 +3501,7 @@
                 "ornek": {
                   "summary": "Örnek",
                   "dataValue": {
-                    "email": "yeni@ornek.com.tr",
+                    "email": "yeni@example.com",
                     "first_name": "Yeni",
                     "custom_fields": {
                       "plan": "trial"
@@ -3245,7 +3571,7 @@
           "Kişiler"
         ],
         "summary": "Toplu kişi ekle/güncelle (1.000)",
-        "description": "Her kayıt bağımsız işlenir; hatalılar `errors` içinde. Otomasyon başlatmaz. Yetki: `contacts:write`.",
+        "description": "Her kayıt bağımsız işlenir; hatalılar `errors` içinde (gelecekteki `consent_at` dahil). Otomasyon başlatmaz. Yetki: `contacts:write`. İzin ve kaynak kuralları `POST /contacts` ile aynıdır (`source=api` yalnız yeni kişide; API kaydı onay sayılmaz; ret koruması; çift onay e-postası yok). Uyarılar `warnings: [{index, field, message}]` olarak gelir; uyarı yoksa alan hiç gelmez.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -3352,7 +3678,7 @@
           "Kişiler"
         ],
         "summary": "Kişiyi güncelle",
-        "description": "Gönderilen alanlar güncellenir. Yetki: `contacts:write`.",
+        "description": "Gönderilen alanlar güncellenir. Yetki: `contacts:write`. E-posta küçük harfe çevrilir. İzin alanları (`consent_*`) POST ile aynı izin servisinden yazılır (IP ve tarih kaydedilir); `consent_status` olmadan gelen diğer `consent_*` alanları yazılmaz ve uyarı döner. Ret koruması: şikayet etmiş kişi API ile hiç `active` yapılamaz; abonelikten çıkmış kişi yalnız aynı istekte geçerli `iys` + `consent_ref` onayı gelirse `active` olur; uygulanmayan değişiklik hata vermez, durum korunur ve `warnings` döner. Aynı istekte çıkış ve onay gelirse ret geçerli sayılır. `custom_fields` tümüyle değişir (birleştirilmez); `list_ids` tüm üyeliklerin yerine geçer.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -3457,7 +3783,7 @@
           "Listeler"
         ],
         "summary": "Listeleri listele",
-        "description": "Yetki: `lists:read`.",
+        "description": "Yetki: `lists:read`. `member_count` gerçek üye sayımıdır.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Search"
@@ -3740,7 +4066,7 @@
           "Segmentler"
         ],
         "summary": "Segmentleri listele",
-        "description": "Yetki: `segments:read`.",
+        "description": "Yetki: `segments:read`. `estimated_count` önbellekten gelir; güncel sayım için `GET /segments/{id}`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Search"
@@ -3804,7 +4130,7 @@
           "Segmentler"
         ],
         "summary": "Segment ve kuralları",
-        "description": "Yetki: `segments:read`.",
+        "description": "Yetki: `segments:read`. `estimated_count` güncel sayımdır. `rules` grup dizisidir: gruplar arasında VEYA, grup içindeki koşullar arasında VE.",
         "parameters": [
           {
             "$ref": "#/components/parameters/SegmentId"
@@ -3938,7 +4264,7 @@
           "Kampanyalar"
         ],
         "summary": "Taslak kampanya oluştur",
-        "description": "Durum `draft` olarak oluşur; onay ve gönderim panelden. `from_email` doğrulanmış alan adında değilse `422 validation_error`. Yetki: `campaigns:write`.",
+        "description": "Durum `draft` olarak oluşur; onay ve gönderim panelden. `from_email` doğrulanmış alan adında değilse `422 validation_error`. Alan sınırları panel formuyla aynıdır; hedef tek liste ya da tek segmenttir. Yetki: `campaigns:write`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -4050,6 +4376,130 @@
             "$ref": "#/components/responses/ServerError"
           }
         }
+      },
+      "put": {
+        "operationId": "updateCampaign",
+        "tags": [
+          "Kampanyalar"
+        ],
+        "summary": "Taslak kampanyayı güncelle",
+        "description": "Yalnız `draft` durumundaki kampanya değişir (`409 not_draft`). Sınırlar oluşturmayla aynıdır. Yetki: `campaigns:write`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CampaignId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignUpdate"
+              },
+              "examples": {
+                "ornek": {
+                  "summary": "Örnek",
+                  "dataValue": {
+                    "subject": "Yaz indirimi başladı",
+                    "preview_text": "Seçili ürünlerde"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "summary": "Güncellendi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCampaign",
+        "tags": [
+          "Kampanyalar"
+        ],
+        "summary": "Taslak kampanyayı sil",
+        "description": "Yalnız `draft` durumundaki kampanya silinir (`409 not_draft`). Yetki: `campaigns:write`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CampaignId"
+          },
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "summary": "Silindi",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
       }
     }
   },
@@ -4061,7 +4511,7 @@
           "Webhook abonelikleri"
         ],
         "summary": "E-posta olayı (SenderTR → sizin sunucunuz)",
-        "description": "Aboneliğinizdeki olay gerçekleşince sunucunuza gönderilir. İmzayı `X-SenderTR-Signature` (`t=<unix>,v1=<hex>`, `v1 = HMAC-SHA256(t + \".\" + ham gövde, secret)`) ile doğrulayın; `t` 5 dakikadan eskiyse reddedin. Geçici hatalarda 10 sn, 60 sn, 300 sn sonra yeniden denenir; 5 ardışık başarısız teslimattan sonra abonelik kapanır; `410` aboneliği hemen kapatır.",
+        "description": "Aboneliğinizdeki olay gerçekleşince sunucunuza gönderilir. İmzayı `X-SenderTR-Signature` (`t=<unix>,v1=<hex>`, `v1 = HMAC-SHA256(t + \".\" + ham gövde, secret)`) ile doğrulayın; `t` 5 dakikadan eskiyse reddedin. 1 Aralık 2026'dan beri yalnız bu imza gönderilir. 5xx, 408, 429, bağlantı hatası, zaman aşımı ve DNS hatasında ilk denemeden sonra 3 kez (10 sn, 60 sn, 300 sn sonra) yeniden denenir; bağlantı zaman aşımı 5 sn, toplam 10 sn. Diğer 4xx ve 3xx kalıcı hatadır, yönlendirme izlenmez. 5 nihai hata VE ilk hatanın üzerinden en az 30 dakika geçince abonelik kapanır; `410` aboneliği hemen kapatır (silmez). Sıra garantisi yoktur; sıralama için `data.timestamp` kullanın. Teslim en az bir kez yapılır; `id` ile tekilleştirin.",
         "externalDocs": {
           "url": "https://docs.sendertr.com/#api-webhooks"
         },
@@ -4076,17 +4526,6 @@
             }
           },
           {
-            "name": "X-Webhook-Signature",
-            "in": "header",
-            "required": false,
-            "deprecated": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            },
-            "description": "Eski biçim: ham gövdenin HMAC-SHA256'sı. 30 Kasım 2026 23:59'dan (TSİ) sonra gönderilmez; X-SenderTR-Signature kullanın."
-          },
-          {
             "name": "X-Event-Id",
             "in": "header",
             "required": true,
@@ -4094,7 +4533,7 @@
               "type": "string",
               "pattern": "^evt_"
             },
-            "description": "Yeniden denemelerde aynı; tekrar gelirse yok sayın."
+            "description": "Gövdedeki `id` ile aynı; abonelik başınadır, yeniden denemede ve yeniden gönderimde değişmez. Tekrar gelirse yok sayın."
           },
           {
             "name": "X-Event-Type",
@@ -4111,7 +4550,8 @@
                 "complained",
                 "expired",
                 "deferred",
-                "failed"
+                "failed",
+                "domain.verified"
               ]
             }
           },
@@ -4141,8 +4581,8 @@
                     "timestamp": "2026-09-29T10:12:03+03:00",
                     "data": {
                       "source": "transactional",
-                      "message_id": "3f9c2b1e-…@firmaniz.com",
-                      "email": "musteri@ornek.com.tr",
+                      "message_id": "3f9c2b1e-…@example.com",
+                      "email": "musteri@example.com",
                       "subject": "Siparişiniz alındı",
                       "tags": [
                         "siparis"
@@ -4160,6 +4600,21 @@
                       "timestamp": "2026-09-29T10:12:03+03:00"
                     }
                   }
+                },
+                "kampanya": {
+                  "summary": "Kampanya açılması",
+                  "dataValue": {
+                    "event": "opened",
+                    "id": "evt_01K6PZ3Q9E8W2V7XJ4N0B5C8RE",
+                    "timestamp": "2026-06-01T14:09:40+03:00",
+                    "data": {
+                      "source": "campaign",
+                      "campaign_id": 88,
+                      "message_id": 918273,
+                      "email": "musteri@example.com",
+                      "timestamp": "2026-06-01 14:09:40"
+                    }
+                  }
                 }
               }
             }
@@ -4172,7 +4627,7 @@
           },
           "410": {
             "summary": "Abonelik artık istenmiyor",
-            "description": "Abonelik hata sayılmadan kapatılır."
+            "description": "Abonelik hata sayılmadan kapatılır (silinmez)."
           }
         },
         "security": []
@@ -4405,9 +4860,14 @@
             "type": "object",
             "properties": {},
             "additionalProperties": {
-              "type": "string"
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
             },
-            "description": "`{{ad}}` / `{{ad|varsayılan}}` yer tutucularının değerleri; HTML'e kaçışlanarak yerleşir."
+            "description": "`{{ad}}` / `{{ad|varsayılan}}` / `{{ad|}}` yer tutucularının değerleri. Yalnız düz anahtar kullanılır (`\"siparis.no\": \"1042\"`); iç içe nesne ya da dizi değer yok sayılır ve `warnings` döner. Sayı yazıya çevrilir, `true` \"1\", `false` boş yazılır, `null` boş yazılır. HTML gövdede kaçışlanarak yerleşir; konu ve düz metinde kaçış yapılmaz. Varsayılanı olmayan ve değeri gelmeyen değişken iletide `{{ad}}` olarak kalır ve tek bir uyarı döner. Liste biçimli `variables` yok sayılır ve uyarı döner."
           },
           "from_email": {
             "type": "string",
@@ -4458,18 +4918,19 @@
               "normal",
               "critical"
             ],
-            "default": "normal"
+            "default": "normal",
+            "description": "Ek, `cc` ya da `bcc` içeren iletide `critical` desteklenmez: ileti normal öncelikle gider ve yanıtta `warnings` döner."
           },
           "expires_in": {
             "type": "integer",
             "minimum": 60,
             "maximum": 604800,
-            "description": "İleti ömrü (sn). Varsayılan critical 900, normal 86400."
+            "description": "İleti ömrü (sn). Varsayılan critical 900, normal 86400. Ek, `cc` ya da `bcc` içeren iletilerde de uygulanır."
           },
           "send_at": {
             "type": "string",
             "format": "date-time",
-            "description": "İleri tarihli gönderim; en çok 7 gün sonrası."
+            "description": "İleri tarihli gönderim; en çok 7 gün sonrası. Yalnız bu ad desteklenir: `scheduled_at`, `schedule_at`, `send_time`, `scheduled`, `sendAt`, `sendTime` `422 validation_failed` alır. Ek, `cc` ya da `bcc` içeren iletiyle birlikte kullanılamaz (`422`)."
           },
           "cc": {
             "description": "Adres listesi; tek adres metin olarak da verilebilir. `cc` + `bcc` toplamı en çok 10.",
@@ -4611,9 +5072,14 @@
             "type": "object",
             "properties": {},
             "additionalProperties": {
-              "type": "string"
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
             },
-            "description": "`{{ad}}` / `{{ad|varsayılan}}` yer tutucularının değerleri; HTML'e kaçışlanarak yerleşir."
+            "description": "`{{ad}}` / `{{ad|varsayılan}}` / `{{ad|}}` yer tutucularının değerleri. Yalnız düz anahtar kullanılır (`\"siparis.no\": \"1042\"`); iç içe nesne ya da dizi değer yok sayılır ve `warnings` döner. Sayı yazıya çevrilir, `true` \"1\", `false` boş yazılır, `null` boş yazılır. HTML gövdede kaçışlanarak yerleşir; konu ve düz metinde kaçış yapılmaz. Varsayılanı olmayan ve değeri gelmeyen değişken iletide `{{ad}}` olarak kalır ve tek bir uyarı döner. Liste biçimli `variables` yok sayılır ve uyarı döner."
           },
           "from_email": {
             "type": "string",
@@ -4664,21 +5130,22 @@
               "normal",
               "critical"
             ],
-            "default": "normal"
+            "default": "normal",
+            "description": "Ek, `cc` ya da `bcc` içeren iletide `critical` desteklenmez: ileti normal öncelikle gider ve yanıtta `warnings` döner."
           },
           "expires_in": {
             "type": "integer",
             "minimum": 60,
             "maximum": 604800,
-            "description": "İleti ömrü (sn). Varsayılan critical 900, normal 86400."
+            "description": "İleti ömrü (sn). Varsayılan critical 900, normal 86400. Ek, `cc` ya da `bcc` içeren iletilerde de uygulanır."
           },
           "send_at": {
             "type": "string",
             "format": "date-time",
-            "description": "İleri tarihli gönderim; en çok 7 gün sonrası."
+            "description": "İleri tarihli gönderim; en çok 7 gün sonrası. Yalnız bu ad desteklenir: `scheduled_at`, `schedule_at`, `send_time`, `scheduled`, `sendAt`, `sendTime` `422 validation_failed` alır. Ek, `cc` ya da `bcc` içeren iletiyle birlikte kullanılamaz (`422`)."
           }
         },
-        "description": "Toplu gönderimde tek ileti (`defaults` ile birleştirilir; iletideki alan `defaults`'u ezer). `cc`, `bcc` ve `attachments` toplu uçta kullanılamaz: herhangi bir iletide ya da `defaults`'ta bulunursa isteğin tamamı `422 unsupported_in_batch` ile reddedilir."
+        "description": "Toplu gönderimde tek ileti (`defaults` ile birleştirilir; iletideki alan `defaults`'u ezer; birleştirme sığdır: iletide `variables`, `headers` ya da `metadata` varsa `defaults`'taki aynı alanın yerine bütünüyle geçer). Zamanlama adı (`scheduled_at` vb.) ya da dizi `to` içeren ileti yalnız kendisi `validation_failed` ile reddedilir. `cc`, `bcc` ve `attachments` toplu uçta kullanılamaz: herhangi bir iletide ya da `defaults`'ta bulunursa isteğin tamamı `422 unsupported_in_batch` ile reddedilir."
       },
       "BatchRequest": {
         "type": "object",
@@ -4731,12 +5198,14 @@
             "type": "string",
             "enum": [
               "queued",
-              "skipped"
-            ]
+              "skipped",
+              "failed"
+            ],
+            "description": "`failed`: kopya kuyruğa alınamadı ve gönderilmedi (`reason: queue_unavailable`); yalnız o alıcı için yeniden deneyin."
           },
           "reason": {
             "type": "string",
-            "description": "Yalnız `skipped`: neden (ör. `recipient_suppressed`)."
+            "description": "`skipped`: neden (ör. `recipient_suppressed`). `failed`: `queue_unavailable`."
           }
         },
         "required": [
@@ -4746,6 +5215,30 @@
           "message_id",
           "status"
         ]
+      },
+      "SendWarning": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Uyarıya konu alan; `defaults` içindeyse `defaults.alan` biçiminde.",
+            "examples": [
+              "from"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Türkçe açıklama; bilinen yanlış adlarda doğru alanı söyler.",
+            "examples": [
+              "Bilinmeyen alan yok sayıldı; gönderen adresi için from_email kullanın (gönderen varsayılan adres oldu)."
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "description": "İstekte tanınmayan alan ya da uygulanmayan seçenek uyarısı; ileti gönderimini engellemez."
       },
       "SendAccepted": {
         "type": "object",
@@ -4793,6 +5286,14 @@
               "$ref": "#/components/schemas/SendRecipient"
             },
             "description": "Yalnız `cc`, `bcc` ya da `attachments` gönderildiğinde: her kopyanın sonucu."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SendWarning"
+            },
+            "maxItems": 5,
+            "description": "İsteğe bağlı: yok sayılan bilinmeyen alanlar (bilinen yanlış adlar doğru alanı gösterir: `from`→`from_email`, `data`→`variables`, `template_id`→`template`, `tag`→`tags`, `replyTo`→`reply_to`) ve ek/cc/bcc içeren iletide istenen `priority: critical` (normal gider). Şablonla gönderimde (istekte `template` ya da `variables` varsa) ayrıca: değeri gelmeyen değişkenler (`{{ad}}` iletide kalır; en çok 10 ad, fazlası \" +N\"), iç içe/liste `variables` ve yalnız `html` ya da yalnız `text` verildiğinde eşinin şablondan alınması. Toplu gönderimde `results[i].warnings`. İleti başına en çok 5. Uyarı yoksa alan hiç gelmez."
           }
         },
         "required": [
@@ -4834,6 +5335,14 @@
               },
               "success": {
                 "const": false
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SendWarning"
+                },
+                "maxItems": 5,
+                "description": "İsteğe bağlı: yok sayılan bilinmeyen alanlar (bilinen yanlış adlar doğru alanı gösterir: `from`→`from_email`, `data`→`variables`, `template_id`→`template`, `tag`→`tags`, `replyTo`→`reply_to`) ve ek/cc/bcc içeren iletide istenen `priority: critical` (normal gider). Şablonla gönderimde (istekte `template` ya da `variables` varsa) ayrıca: değeri gelmeyen değişkenler (`{{ad}}` iletide kalır; en çok 10 ad, fazlası \" +N\"), iç içe/liste `variables` ve yalnız `html` ya da yalnız `text` verildiğinde eşinin şablondan alınması. Toplu gönderimde `results[i].warnings`. İleti başına en çok 5. Uyarı yoksa alan hiç gelmez."
               }
             },
             "required": [
@@ -4869,7 +5378,15 @@
                 }
               ]
             },
-            "description": "İstekteki sırayla; `index` ile eşleştirin."
+            "description": "İstekteki sırayla; `index` ile eşleştirin. İleti uyarıları ilgili öğenin `warnings` alanındadır."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SendWarning"
+            },
+            "maxItems": 20,
+            "description": "İsteğe bağlı: `defaults` ya da istek gövdesinin üst düzeyindeki bilinmeyen alanlar (`defaults.alan` biçiminde); en çok 20. Uyarı yoksa alan hiç gelmez."
           }
         },
         "required": [
@@ -5128,6 +5645,23 @@
           "created_at"
         ]
       },
+      "QueryWarning": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Uyarıya konu sorgu parametresi."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "description": "Yok sayılan ya da kapsamı daraltılan sorgu parametresi; isteği başarısız yapmaz."
+      },
       "MessageList": {
         "type": "object",
         "properties": {
@@ -5149,6 +5683,10 @@
                     "type": "integer",
                     "minimum": 1,
                     "description": "Listenin geriye baktığı ay sayısı (plan)."
+                  },
+                  "search_days": {
+                    "type": "integer",
+                    "description": "Yalnız `to`, `tag` ya da `subject` verildiğinde: aramanın geriye baktığı gün (30)."
                   }
                 },
                 "required": [
@@ -5156,6 +5694,13 @@
                 ]
               }
             ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueryWarning"
+            },
+            "description": "Yalnız uyarı varsa: bilinmeyen parametre, `to` alanına tarih yazılması ya da arama penceresinden eski `from`."
           },
           "current_page": {
             "type": "integer",
@@ -5228,7 +5773,7 @@
           },
           "email": {
             "type": "string",
-            "description": "Maskeli adres (a***@ornek.com)"
+            "description": "Maskeli adres (a***@example.com)"
           },
           "deleted": {
             "type": "object",
@@ -5281,6 +5826,29 @@
             "minimum": 0,
             "description": "Teslimi süren, atlanan ileti sayısı; sonuçlanınca isteği yineleyin."
           },
+          "anonymized": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Son 48 saatin kayıtlarından adresi, konusu ve `metadata`'sı hemen silinenler; `deleted.delivery_logs` sayısının içindedir. Anonim kalan kayıt 48 saati dolunca silinir."
+          },
+          "review_pending": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "İçerik incelemesinde karar bekleyen, karara kadar (en çok 30 gün) kalan ileti sayısı."
+          },
+          "not_processed_for_restricted_key": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "verification_results",
+                "form_submissions",
+                "mailbox_full_counter",
+                "credit_descriptions"
+              ]
+            },
+            "description": "Yalnız alan adıyla sınırlı anahtarda dolu: bu anahtarın işlemediği kayıt türleri."
+          },
           "suppressed": {
             "type": "boolean",
             "description": "Adres engel listesinde (kalır)."
@@ -5306,9 +5874,147 @@
           "email",
           "deleted",
           "skipped_in_progress",
+          "anonymized",
+          "review_pending",
+          "not_processed_for_restricted_key",
           "suppressed",
           "retained",
           "message"
+        ]
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Dönemin ilk günü (plan penceresi daha kısaysa ona göre)."
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "transactional": {
+            "type": "object",
+            "properties": {
+              "sent": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "delivered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bounced": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "complained": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deferred": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "opened": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "clicked": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rates": {
+                "type": "object",
+                "properties": {
+                  "delivery": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  },
+                  "bounce": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  },
+                  "complaint": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  },
+                  "open": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  },
+                  "click": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  },
+                  "ctor": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Yüzde; payda 0 ise `null`."
+                  }
+                },
+                "required": [
+                  "delivery",
+                  "bounce",
+                  "complaint",
+                  "open",
+                  "click",
+                  "ctor"
+                ]
+              }
+            },
+            "required": [
+              "sent",
+              "delivered",
+              "bounced",
+              "complained",
+              "deferred",
+              "failed",
+              "opened",
+              "clicked",
+              "rates"
+            ],
+            "description": "`sent`: alıcı sunucuya teslimi denenen; `delivered` şikayet edilenleri de içerir; `failed`: gönderilmeden reddedilen ya da süresi dolan."
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "to",
+          "transactional"
         ]
       },
       "TemplateCreateRequest": {
@@ -5388,8 +6094,12 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "maxLength": 120
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Verilirse şablon adı güncellenir; yalnız ad değişirse yeni sürüm açılmaz."
           },
           "subject": {
             "type": "string",
@@ -5431,7 +6141,7 @@
             "format": "email"
           }
         },
-        "description": "Yeni sürüm; verilmeyen alanlar etkin sürümden devralınır."
+        "description": "Yeni sürüm. İstekte hiç olmayan alan etkin sürümden korunur; `null` ya da `\"\"` gelen alan temizlenir (`from_email`, `from_name`, `reply_to`, `html`, `text`). `html` ve `text`'ten en az biri kalmalıdır; `subject` temizlenemez (`null`/`\"\"` → `422`). İçerik etkin sürümle aynıysa yeni sürüm açılmaz ve yanıtta `data.unchanged: true` döner."
       },
       "TemplateSummary": {
         "type": "object",
@@ -5599,6 +6309,10 @@
               ]
             },
             "description": "Yeniden eskiye."
+          },
+          "unchanged": {
+            "type": "boolean",
+            "description": "Yalnız `PUT /templates/{key}` yanıtında, içerik etkin sürümle aynı olduğu için yeni sürüm açılmadığında `true`; aksi halde alan gelmez."
           },
           "created_at": {
             "type": [
@@ -5901,7 +6615,8 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Doğrulanan adres; küçük harfe çevrilmiş olarak döner."
           },
           "result": {
             "type": "string",
@@ -5912,8 +6627,10 @@
               "disposable",
               "catch_all",
               "spam_trap",
+              "kep",
               "unknown"
-            ]
+            ],
+            "description": "Sonuç. `kep`: kayıtlı elektronik posta (KEP) adresi; normal e-posta ulaşmaz. `spam_trap`: yalnız tuzak adı kalıbına (yerel ad) bakar, gerçek bir tuzak listesi değildir. Outlook, Hotmail, Yahoo, iCloud ve Yandex gibi büyük sağlayıcılarda SMTP yoklaması yapılmaz; sonuç `smtp_check: false` ile `valid` ya da `risky` olabilir."
           },
           "score": {
             "type": "integer",
@@ -5927,7 +6644,11 @@
             "type": "boolean"
           },
           "smtp_message": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tanılama metni; biçimi garanti edilmez, makine için `kod` kullanın. Bizim IP adreslerimiz ve sunucu adlarımız bu metinden ayıklanır, metin 300 karaktere kesilir. Yoklama yapılmadıysa `null` olabilir."
           },
           "is_disposable": {
             "type": "boolean"
@@ -5940,6 +6661,21 @@
           },
           "is_spam_trap": {
             "type": "boolean"
+          },
+          "kod": {
+            "type": "string",
+            "description": "Makine okunur neden: `kabul, ret, kutu_dolu, gecici, belirsiz, catch_all, gateway, baglanamadi, oturum_reddi, sure_doldu, sozdizimi, kep, ayrilmis, yazim, mx_yok, dns_yanitsiz, tuzak, tek_kullanimlik, saglayici_kapali`. Yeni kodlar eklenebilir; bilinmeyen kodu `unknown` gibi ele alın."
+          },
+          "charged": {
+            "type": "boolean",
+            "description": "Bu adres için kredi (ya da ücretsiz doğrulama hakkı) kullanıldı mı. Süresi dolan (`sure_doldu`), tekrarlı ve sözdizimi hatalı adreslerde `false`."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifyWarning"
+            },
+            "description": "İsteğe bağlı; uyarı yoksa alan hiç gelmez. Olası uyarılar: bilinmeyen alan yok sayıldı (yakın ad önerisiyle); ayrılmış alan adı (`example.com` gibi) `invalid` döner ve kredi düşer; toplu uçta tekrarlı adres (bir kez ücretlenir, tekrar `charged: false`). Yalnız tek adres yanıtında bulunur."
           }
         },
         "required": [
@@ -5952,7 +6688,135 @@
           "is_disposable",
           "is_role_based",
           "is_catch_all",
-          "is_spam_trap"
+          "is_spam_trap",
+          "kod",
+          "charged"
+        ]
+      },
+      "VerifyWarning": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Uyarıya konu alan.",
+            "examples": [
+              "email"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Türkçe açıklama."
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "description": "İsteğin kısmen uygulandığını ya da sonucun dikkat gerektirdiğini bildirir; isteği başarısız yapmaz."
+      },
+      "VerifyBulkWarning": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Uyarının ait olduğu `emails` dizisi sırası; istek geneliyle ilgiliyse (bilinmeyen alan) `null`."
+          },
+          "field": {
+            "type": "string",
+            "description": "`emails[2]` gibi ya da üst düzey alan adı."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "field",
+          "message"
+        ],
+        "description": "Toplu uçta uyarı."
+      },
+      "VerifyBulkItem": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Doğrulanan adres; küçük harfe çevrilmiş olarak döner."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "risky",
+              "disposable",
+              "catch_all",
+              "spam_trap",
+              "kep",
+              "unknown"
+            ],
+            "description": "Sonuç. `kep`: kayıtlı elektronik posta (KEP) adresi; normal e-posta ulaşmaz. `spam_trap`: yalnız tuzak adı kalıbına (yerel ad) bakar, gerçek bir tuzak listesi değildir. Outlook, Hotmail, Yahoo, iCloud ve Yandex gibi büyük sağlayıcılarda SMTP yoklaması yapılmaz; sonuç `smtp_check: false` ile `valid` ya da `risky` olabilir."
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "mx_found": {
+            "type": "boolean"
+          },
+          "smtp_check": {
+            "type": "boolean"
+          },
+          "smtp_message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tanılama metni; biçimi garanti edilmez, makine için `kod` kullanın. Bizim IP adreslerimiz ve sunucu adlarımız bu metinden ayıklanır, metin 300 karaktere kesilir. Yoklama yapılmadıysa `null` olabilir."
+          },
+          "is_disposable": {
+            "type": "boolean"
+          },
+          "is_role_based": {
+            "type": "boolean"
+          },
+          "is_catch_all": {
+            "type": "boolean"
+          },
+          "is_spam_trap": {
+            "type": "boolean"
+          },
+          "kod": {
+            "type": "string",
+            "description": "Makine okunur neden: `kabul, ret, kutu_dolu, gecici, belirsiz, catch_all, gateway, baglanamadi, oturum_reddi, sure_doldu, sozdizimi, kep, ayrilmis, yazim, mx_yok, dns_yanitsiz, tuzak, tek_kullanimlik, saglayici_kapali`. Yeni kodlar eklenebilir; bilinmeyen kodu `unknown` gibi ele alın."
+          },
+          "charged": {
+            "type": "boolean",
+            "description": "Bu adres için kredi (ya da ücretsiz doğrulama hakkı) kullanıldı mı. Süresi dolan (`sure_doldu`), tekrarlı ve sözdizimi hatalı adreslerde `false`."
+          },
+          "message": {
+            "type": "string",
+            "description": "Yalnız sözdizimi hatalı öğede: `emails[1] (2. adres): …` biçiminde açıklama. Bu öğe `invalid`, `kod: sozdizimi`, `charged: false` döner ve isteğin tamamını bozmaz."
+          }
+        },
+        "required": [
+          "email",
+          "result",
+          "score",
+          "mx_found",
+          "smtp_check",
+          "smtp_message",
+          "is_disposable",
+          "is_role_based",
+          "is_catch_all",
+          "is_spam_trap",
+          "kod",
+          "charged"
         ]
       },
       "VerifyRequest": {
@@ -5977,7 +6841,8 @@
               "format": "email"
             },
             "minItems": 1,
-            "maxItems": 100
+            "maxItems": 100,
+            "description": "En çok 100 adres. Adresler küçük harfe çevrilip tekilleştirilir; tekrarlı adres bir kez ücretlenir. Sözdizimi hatalı öğe 422 vermez, sonuçta `invalid` döner."
           }
         },
         "required": [
@@ -5990,9 +6855,16 @@
           "results": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/VerificationResult"
+              "$ref": "#/components/schemas/VerifyBulkItem"
             },
-            "description": "İstekteki sırayla."
+            "description": "İstekteki sıra ve sayıyla; her öğe için bir sonuç döner (tekrarlı adres `charged: false` ve uyarı taşır)."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifyBulkWarning"
+            },
+            "description": "İsteğe bağlı; uyarı yoksa alan hiç gelmez. Olası uyarılar: bilinmeyen alan yok sayıldı (yakın ad önerisiyle); ayrılmış alan adı (`example.com` gibi) `invalid` döner ve kredi düşer; toplu uçta tekrarlı adres (bir kez ücretlenir, tekrar `charged: false`)."
           }
         },
         "required": [
@@ -6100,14 +6972,82 @@
             "items": {
               "type": "string"
             },
-            "description": "Anahtarın yetkileri (`*` = tümü)."
+            "description": "Anahtarın yetkileri (`*` = tümü). `send`, `messages:read` ve `suppressions:read` yetkilerini de kapsar."
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "examples": [
+                  "free"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "name"
+            ]
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "transactional_daily": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Günlük işlemsel gönderim sınırı (ekler dahil); `null` = sınırsız."
+              },
+              "transactional_monthly": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Aylık işlemsel gönderim sınırı; `null` = sınırsız."
+              }
+            },
+            "required": [
+              "transactional_daily",
+              "transactional_monthly"
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "transactional_today": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "transactional_this_month": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Takvim ayı."
+              }
+            },
+            "required": [
+              "transactional_today",
+              "transactional_this_month"
+            ],
+            "description": "Limite sayılan kullanım; en çok 1 dakika gecikmeli."
           }
         },
         "required": [
           "account",
           "credits",
           "sending_domains",
-          "abilities"
+          "abilities",
+          "plan",
+          "limits",
+          "usage"
         ]
       },
       "Suppression": {
@@ -6363,11 +7303,23 @@
               },
               "removed": {
                 "type": "boolean"
+              },
+              "remaining_suppression": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Suppression"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Kaldırmadan sonra adreste süren engel (ör. kişi daha önce abonelikten çıkmışsa); yoksa null."
               }
             },
             "required": [
               "email",
-              "removed"
+              "removed",
+              "remaining_suppression"
             ]
           }
         },
@@ -6398,7 +7350,8 @@
                 "complained",
                 "expired",
                 "deferred",
-                "failed"
+                "failed",
+                "domain.verified"
               ]
             }
           },
@@ -6411,6 +7364,31 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "fail_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Ardışık nihai hata sayısı; başarılı teslimde sıfırlanır. 5 nihai hata ve ilk hatanın üzerinden en az 30 dakika geçince abonelik kapanır."
+          },
+          "last_triggered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Son BAŞARILI teslimin zamanı; hiç başarılı teslim yoksa null."
+          },
+          "created_via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "api",
+              "panel",
+              null
+            ],
+            "description": "Aboneliğin oluşturulduğu yer; eski kayıtlarda bilinmiyorsa null."
           }
         },
         "required": [
@@ -6418,7 +7396,64 @@
           "url",
           "events",
           "is_active",
-          "created_at"
+          "created_at",
+          "fail_count",
+          "last_triggered_at",
+          "created_via"
+        ]
+      },
+      "WebhookWarning": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Uyarının ilgili olduğu alan (ör. `url`, `events`, `secret`)."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "description": "Uyarı isteği engellemez."
+      },
+      "WebhookSubscriptionExisting": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubscription"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookWarning"
+            },
+            "description": "Yinelenen kayıt uyarısı; `secret` bu yanıtta yoktur."
+          }
+        },
+        "required": [
+          "data",
+          "warnings"
+        ]
+      },
+      "WebhookSubscriptionCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubscriptionCreated"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookWarning"
+            },
+            "description": "Yalnız uyarı varsa gelir: bilinmeyen alanlar ya da kısmi olay çakışması."
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WebhookSubscriptionCreated": {
@@ -6449,7 +7484,7 @@
             "type": "string",
             "format": "uri",
             "maxLength": 500,
-            "description": "Herkese açık bir sunucuya çıkmalı."
+            "description": "`https://` ile başlamalı; herkese açık bir sunucuya çıkmalı."
           },
           "events": {
             "type": "array",
@@ -6464,7 +7499,8 @@
                 "complained",
                 "expired",
                 "deferred",
-                "failed"
+                "failed",
+                "domain.verified"
               ]
             },
             "minItems": 1
@@ -6473,6 +7509,63 @@
         "required": [
           "url",
           "events"
+        ]
+      },
+      "WebhookSubscriptionUpdate": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 500,
+            "description": "Değişiyorsa `https://` ile başlamalı."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "delivered",
+                "bounced",
+                "opened",
+                "clicked",
+                "unsubscribed",
+                "complained",
+                "expired",
+                "deferred",
+                "failed",
+                "domain.verified"
+              ]
+            },
+            "minItems": 1
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "`true` kapanmış aboneliği açar ve `fail_count` sıfırlanır; `false` durdurur."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "`is_active` takma adı."
+          }
+        },
+        "description": "Yalnız gönderilen alan değişir; gizli anahtar aynı kalır."
+      },
+      "WebhookSubscriptionResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubscription"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookWarning"
+            },
+            "description": "Yalnız uyarı varsa."
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WebhookSubscriptionList": {
@@ -6497,9 +7590,10 @@
             "type": "string",
             "enum": [
               "transactional",
+              "campaign",
               "automation"
             ],
-            "description": "İşlemsel ve otomasyon olaylarında; kampanya olaylarında yok."
+            "description": "Olayın kaynağı: `transactional` (API/SMTP), `campaign` (kampanya), `automation` (otomasyon; yalnız `bounced` ve işlemsel olmayan şikayet geri bildirimi)."
           },
           "campaign_id": {
             "type": "integer",
@@ -6562,9 +7656,26 @@
             "type": "string",
             "description": "`clicked`: tıklanan bağlantı."
           },
+          "reporter": {
+            "type": "string",
+            "description": "`complained` (işlemsel): şikayeti ileten sağlayıcı."
+          },
+          "type": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Eski alan; yalnız işlemsel `complained` olayında gelir. `feedback_type` kullanın."
+          },
+          "transactional_id": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "deprecated": true,
+            "description": "Eski alan; yalnız işlemsel `complained` olayında gelir. `message_id` kullanın."
+          },
           "reason": {
             "type": "string",
-            "description": "`expired` (`ttl_exceeded`) ve `failed`: neden."
+            "description": "`expired` (`ttl_exceeded`) ve `failed`: neden. `failed`, yetersiz kredi, hesap askısı ve alan adı doğrulaması gibi gönderim öncesi retlerde de gönderilir."
           },
           "error": {
             "type": "string",
@@ -6586,7 +7697,102 @@
             "description": "İşlemselde ISO 8601; kampanyada `YYYY-MM-DD HH:MM:SS` (Europe/Istanbul)."
           }
         },
-        "description": "Alanlar olaya ve kaynağa göre değişir; tam tablo: https://docs.sendertr.com/#api-webhooks"
+        "description": "Alanlar olaya ve kaynağa göre değişir; tam tablo: https://docs.sendertr.com/#api-webhooks. `timestamp` olayın gerçekleştiği zamandır; sıralama için bunu kullanın (teslimde sıra garantisi yoktur)."
+      },
+      "WebhookCampaignEventData": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "campaign"
+            ]
+          },
+          "campaign_id": {
+            "type": "integer"
+          },
+          "message_id": {
+            "type": "integer",
+            "description": "Kampanyada iç ileti numarası (tamsayı)."
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "url": {
+            "type": "string",
+            "description": "`clicked`: tıklanan bağlantı."
+          },
+          "dsn_code": {
+            "type": "string"
+          },
+          "bounce_type": {
+            "type": "string",
+            "enum": [
+              "hard",
+              "soft"
+            ]
+          },
+          "bounce_side": {
+            "type": "string"
+          },
+          "bounce_reason": {
+            "type": "string"
+          },
+          "bounce_label": {
+            "type": "string"
+          },
+          "error_message": {
+            "type": "string"
+          },
+          "feedback_type": {
+            "type": "string",
+            "description": "`complained`."
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "`YYYY-MM-DD HH:MM:SS` (Europe/Istanbul)."
+          }
+        },
+        "required": [
+          "source",
+          "campaign_id",
+          "message_id",
+          "email",
+          "timestamp"
+        ],
+        "description": "Kampanya kaynaklı olayın `data` gövdesi (`source: \"campaign\"`)."
+      },
+      "WebhookDomainEventData": {
+        "type": "object",
+        "properties": {
+          "domain_id": {
+            "type": "integer"
+          },
+          "domain": {
+            "type": "string",
+            "examples": [
+              "example.com"
+            ]
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_id",
+          "domain",
+          "verified_at",
+          "timestamp"
+        ],
+        "description": "`domain.verified` olayının `data` gövdesi (`source` alanı yoktur). Alan adı ilk kez doğrulandığında bir kez gönderilir."
       },
       "WebhookEvent": {
         "type": "object",
@@ -6602,24 +7808,37 @@
               "complained",
               "expired",
               "deferred",
-              "failed"
+              "failed",
+              "domain.verified"
             ]
           },
           "id": {
             "type": "string",
             "pattern": "^evt_",
-            "description": "Olay kimliği; yeniden denemelerde aynı (örnek uçta yok)."
+            "description": "Olay kimliği, abonelik başınadır; yeniden denemede ve panelden yeniden gönderimde değişmez. Teslim en az bir kez yapılır; aynı kimliği ikinci kez alırsanız yok sayın. Örnek uçta `evt_ornek_<olay>`."
           },
           "timestamp": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Bildirimin oluştuğu zaman."
           },
           "data": {
-            "$ref": "#/components/schemas/WebhookEventData"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebhookEventData"
+              },
+              {
+                "$ref": "#/components/schemas/WebhookCampaignEventData"
+              },
+              {
+                "$ref": "#/components/schemas/WebhookDomainEventData"
+              }
+            ]
           }
         },
         "required": [
           "event",
+          "id",
           "timestamp",
           "data"
         ]
@@ -6630,8 +7849,8 @@
           "$ref": "#/components/schemas/WebhookEvent"
         },
         "minItems": 1,
-        "maxItems": 1,
-        "description": "Gerçek webhook'la aynı şemada tek örnek olay (dizi içinde)."
+        "maxItems": 2,
+        "description": "Gerçek webhook zarfıyla aynı örnek (`id: evt_ornek_<olay>`). İşlemsel ve kampanya olarak iki kaynağı olan olaylarda önce işlemsel, sonra kampanya örneği gelir; `expired`, `deferred` ve `failed` yalnız işlemseldir; `domain.verified` ileti olayı değildir."
       },
       "DomainRecord": {
         "type": "object",
@@ -6645,7 +7864,7 @@
           },
           "host": {
             "type": "string",
-            "description": "Kaydın tam adı (ör. `sendertr._domainkey.ornek.com`)."
+            "description": "Kaydın tam adı (ör. `sendertr._domainkey.example.com`)."
           },
           "value": {
             "type": "string",
@@ -6936,13 +8155,14 @@
               "suppressed",
               null
             ],
-            "description": "Yeni oluşturulan kişinin 201 yanıtında `null` gelir (veritabanı varsayılanı `active`); `GET /contacts/{id}` gerçek değeri döner."
+            "description": "Yeni oluşturulan kişinin 201 yanıtında da güncel değer (`active`) dolu gelir."
           },
           "source": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Kaydın geldiği kaynak. API ile yeni oluşturulan kişide `api` yazılır; var olan kişinin kaynağı değişmez."
           },
           "custom_fields": {
             "type": [
@@ -6959,7 +8179,7 @@
             ],
             "minimum": 0,
             "maximum": 100,
-            "description": "Yeni oluşturulan kişinin 201 yanıtında `null` gelir."
+            "description": "Yeni oluşturulan kişinin 201 yanıtında da dolu gelir (`0`)."
           },
           "verification_status": {
             "type": [
@@ -6979,7 +8199,7 @@
               "single",
               null
             ],
-            "description": "Yeni oluşturulan kişinin 201 yanıtında `null` gelir."
+            "description": "Yeni oluşturulan kişinin 201 yanıtında da dolu gelir (`single`)."
           },
           "consent_status": {
             "type": "string",
@@ -6987,14 +8207,15 @@
               "onay",
               "ret",
               "bilinmiyor"
-            ]
+            ],
+            "description": "Ticari ileti izni. API ile eklenen kişi `consent_status` gönderilmedikçe `bilinmiyor` kalır; API kaydı otomatik onay sayılmaz."
           },
           "consent_source": {
             "type": [
               "string",
               "null"
             ],
-            "description": "`form`, `api`, `import`, `iys`, `manual`."
+            "description": "`form`, `api`, `import`, `iys`, `manual` (ayrıca panelde oluşan `double_opt_in`, `unsubscribe`, `complaint`)."
           },
           "consent_at": {
             "type": [
@@ -7007,7 +8228,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "İYS işlem numarası ya da başka referans."
           },
           "created_at": {
             "type": [
@@ -7052,11 +8274,61 @@
           "updated_at"
         ]
       },
+      "ContactWarning": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Uyarıya konu alan.",
+            "examples": [
+              "consent_status"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Türkçe açıklama. Bilinmeyen alanda yakın ad önerilir (\"first_name mi demek istediniz?\")."
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "description": "İsteğin kısmen uygulandığını ya da bir alanın yok sayıldığını bildirir; isteği başarısız yapmaz."
+      },
+      "ContactBulkWarning": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Uyarının ait olduğu `contacts` dizisi sırası."
+          },
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "field",
+          "message"
+        ],
+        "description": "Toplu uçta satır uyarısı. Bilinmeyen alan uyarısı alan adı başına bir kez, ilk görüldüğü satırda döner."
+      },
       "ContactItem": {
         "type": "object",
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Contact"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactWarning"
+            },
+            "description": "İsteğe bağlı; uyarı yoksa alan hiç gelmez. Olası uyarılar: bilinmeyen alan yok sayıldı (yakın ad önerisiyle); `consent_source`, `consent_at` ya da `consent_ref` `consent_status` olmadan gelirse yazılmaz; kişi ret bildirmişse izin onaya çevrilmez (yeniden izin için `consent_source=iys` ve dolu `consent_ref` gerekir); şikayet etmiş ya da abonelikten çıkmış kişi `status=active` yapılamaz (abonelikten çıkmış kişi yalnız aynı istekte geçerli iys + ref onayıyla `active` olur); aynı istekte çıkış ve onay gelirse ret geçerli sayılır; adres engel listesindeyse \"Bu adres engel listenizde; bu kişiye gönderim yapılmaz.\" Uygulanmayan değişiklik hata vermez, durum korunur."
           }
         },
         "required": [
@@ -7107,7 +8379,8 @@
           },
           "custom_fields": {
             "type": "object",
-            "properties": {}
+            "properties": {},
+            "description": "Birleştirilmez, tümüyle değişir: gönderilen nesne mevcut özel alanların yerine geçer. Korumak istediğiniz alanları önce okuyup birlikte gönderin. `tags` her zaman dizi olarak saklanır."
           },
           "consent_status": {
             "type": "string",
@@ -7115,7 +8388,8 @@
               "onay",
               "ret",
               "bilinmiyor"
-            ]
+            ],
+            "description": "Ticari ileti izni. Gönderilmezse izin değişmez (yeni kişide `bilinmiyor`); API kaydı kendiliğinden onay sayılmaz. Sıkı izin ayarı açık hesapta onayı olmayan kişiye ticari ileti gitmez. Çift onay e-postası gönderilmez: izni siz toplar ve bu alanlarla bildirirsiniz."
           },
           "consent_source": {
             "type": "string",
@@ -7125,15 +8399,18 @@
               "import",
               "iys",
               "manual"
-            ]
+            ],
+            "description": "Varsayılan `api`. `consent_status` olmadan gönderilirse yazılmaz ve uyarı döner. Ret bildirmiş kişinin izni yalnız `iys` + dolu `consent_ref` ile onaya çevrilir; `manual` bu korumayı aşmaz."
           },
           "consent_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "İznin alındığı zaman. Gelecekte olamaz (en fazla 10 dakika tolerans); aksi halde 422 (toplu uçta ilgili satırın `errors` kaydı). Boşsa istek anı yazılır."
           },
           "consent_ref": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "İYS işlem numarası ya da form kimliği. Ret korumasını aşmak için `consent_source=iys` ile birlikte dolu olmalıdır."
           },
           "list_ids": {
             "type": "array",
@@ -7146,7 +8423,7 @@
         "required": [
           "email"
         ],
-        "description": "E-postaya göre ekle ya da güncelle; mevcut liste üyelikleri korunur."
+        "description": "E-postaya göre ekle ya da güncelle; mevcut liste üyelikleri korunur. `source=api` yalnız yeni kişide yazılır."
       },
       "ContactUpdate": {
         "type": "object",
@@ -7154,7 +8431,8 @@
           "email": {
             "type": "string",
             "format": "email",
-            "maxLength": 255
+            "maxLength": 255,
+            "description": "Küçük harfe çevrilir; hesapta benzersiz olmalıdır."
           },
           "first_name": {
             "type": "string",
@@ -7174,7 +8452,8 @@
           },
           "custom_fields": {
             "type": "object",
-            "properties": {}
+            "properties": {},
+            "description": "Birleştirilmez, tümüyle değişir: gönderilen nesne mevcut özel alanların yerine geçer. Korumak istediğiniz alanları önce okuyup birlikte gönderin. `tags` her zaman dizi olarak saklanır."
           },
           "consent_status": {
             "type": "string",
@@ -7182,7 +8461,8 @@
               "onay",
               "ret",
               "bilinmiyor"
-            ]
+            ],
+            "description": "Ticari ileti izni. Gönderilmezse izin değişmez (yeni kişide `bilinmiyor`); API kaydı kendiliğinden onay sayılmaz. Sıkı izin ayarı açık hesapta onayı olmayan kişiye ticari ileti gitmez. Çift onay e-postası gönderilmez: izni siz toplar ve bu alanlarla bildirirsiniz."
           },
           "consent_source": {
             "type": "string",
@@ -7192,22 +8472,25 @@
               "import",
               "iys",
               "manual"
-            ]
+            ],
+            "description": "Varsayılan `api`. `consent_status` olmadan gönderilirse yazılmaz ve uyarı döner. Ret bildirmiş kişinin izni yalnız `iys` + dolu `consent_ref` ile onaya çevrilir; `manual` bu korumayı aşmaz."
           },
           "consent_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "İznin alındığı zaman. Gelecekte olamaz (en fazla 10 dakika tolerans); aksi halde 422 (toplu uçta ilgili satırın `errors` kaydı). Boşsa istek anı yazılır."
           },
           "consent_ref": {
             "type": "string",
-            "maxLength": 120
+            "maxLength": 120,
+            "description": "İYS işlem numarası ya da form kimliği. Ret korumasını aşmak için `consent_source=iys` ile birlikte dolu olmalıdır."
           },
           "list_ids": {
             "type": "array",
             "items": {
               "type": "integer"
             },
-            "description": "Gönderilirse üyelikler tamamen bununla değiştirilir."
+            "description": "Gönderilirse tüm liste üyeliklerinin yerine geçer; listede olmayanlar çıkarılır."
           },
           "status": {
             "type": "string",
@@ -7219,7 +8502,8 @@
               "suppressed"
             ]
           }
-        }
+        },
+        "description": "Gönderilen alanlar güncellenir. `status` ile ret bildirmiş kişiyi `active` yapma denemesi uygulanmaz ve `warnings` döner."
       },
       "ContactBulkRequest": {
         "type": "object",
@@ -7283,7 +8567,15 @@
                 "email",
                 "error"
               ]
-            }
+            },
+            "description": "Satır hataları; gelecekteki `consent_at` da burada görünür."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactBulkWarning"
+            },
+            "description": "İsteğe bağlı; uyarı yoksa alan hiç gelmez. Anlamları tekli uçlarla aynıdır (bkz. `ContactItem.warnings`)."
           }
         },
         "required": [
@@ -7336,7 +8628,8 @@
           },
           "member_count": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Gerçek üye sayımı."
           },
           "created_at": {
             "type": [
@@ -7437,6 +8730,60 @@
           }
         }
       },
+      "SegmentCondition": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Kişi alanı (`email`, `first_name`, `last_name`, `phone`, `city`, `status`, `source`, `opt_in_status`, `verification_status`, `engagement_score`, `created_at`, `updated_at`, `best_send_hour`, `last_open_at`, `last_click_at`, `consent_status`, `consent_source`) ya da sanal alan: `list` (liste kimliği), `tag` (etiket), `custom.<anahtar>` (özel alan)."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "equals",
+              "not_equals",
+              "contains",
+              "not_contains",
+              "starts_with",
+              "ends_with",
+              "greater_than",
+              "less_than",
+              "is_empty",
+              "is_not_empty",
+              "in_last_days",
+              "not_in_last_days",
+              "in_list",
+              "not_in_list",
+              "has_tag",
+              "not_has_tag"
+            ],
+            "description": "`list` alanında `in_list`/`not_in_list`, `tag` alanında `has_tag`/`not_has_tag` kullanılır."
+          },
+          "value": {
+            "description": "`is_empty` ve `is_not_empty` değer istemez."
+          }
+        },
+        "required": [
+          "field",
+          "operator"
+        ]
+      },
+      "SegmentRuleGroup": {
+        "type": "object",
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentCondition"
+            },
+            "description": "Grup içinde VE."
+          }
+        },
+        "required": [
+          "conditions"
+        ],
+        "description": "Kural grubu. Segmentte gruplar arasında VEYA uygulanır."
+      },
       "Segment": {
         "type": "object",
         "properties": {
@@ -7448,7 +8795,8 @@
           },
           "estimated_count": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Tahmini kişi sayısı. `GET /segments/{id}` güncel sayımı döner; listede önbellekteki değer gelir."
           },
           "created_at": {
             "type": [
@@ -7466,10 +8814,40 @@
           },
           "rules": {
             "type": [
-              "object",
-              "array"
+              "array",
+              "null"
             ],
-            "description": "Yalnız `GET /segments/{id}`: kural tanımı."
+            "items": {
+              "$ref": "#/components/schemas/SegmentRuleGroup"
+            },
+            "description": "Yalnız `GET /segments/{id}`: grup dizisi. Gruplar arasında VEYA, bir grubun koşulları arasında VE geçerlidir.",
+            "examples": [
+              [
+                {
+                  "conditions": [
+                    {
+                      "field": "city",
+                      "operator": "equals",
+                      "value": "İstanbul"
+                    },
+                    {
+                      "field": "status",
+                      "operator": "equals",
+                      "value": "active"
+                    }
+                  ]
+                },
+                {
+                  "conditions": [
+                    {
+                      "field": "tag",
+                      "operator": "has_tag",
+                      "value": "vip"
+                    }
+                  ]
+                }
+              ]
+            ]
           }
         },
         "required": [
@@ -7584,6 +8962,20 @@
           "from_name": {
             "type": "string"
           },
+          "preview_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gelen kutusunda konunun yanında görünen metin."
+          },
+          "template_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Paneldeki şablon; doluysa içerik onaya gönderimde şablondan alınır."
+          },
           "message_type": {
             "type": "string",
             "enum": [
@@ -7623,15 +9015,14 @@
               "null"
             ],
             "minimum": 0,
-            "description": "Yeni oluşturulan taslağın 201 yanıtında `null` gelir (değeri 0)."
+            "description": "Hedef liste ya da segmentteki gönderilebilir alıcı sayısı; hedef yoksa 0."
           },
           "sent_count": {
             "type": [
               "integer",
               "null"
             ],
-            "minimum": 0,
-            "description": "Yeni oluşturulan taslağın 201 yanıtında `null` gelir (değeri 0)."
+            "minimum": 0
           },
           "scheduled_at": {
             "type": [
@@ -7677,7 +9068,7 @@
               "array",
               "null"
             ],
-            "description": "Yalnız `GET /campaigns/{id}`: hedef (`list_ids`, `segment_ids`) ve diğer ayarlar."
+            "description": "Yalnız `GET /campaigns/{id}`: hedef (`list_id` / `segment_id`; aynı değer `list_ids` / `segment_ids` dizisinde de gelir) ve diğer ayarlar."
           }
         },
         "required": [
@@ -7736,7 +9127,7 @@
           },
           "subject": {
             "type": "string",
-            "maxLength": 500
+            "maxLength": 255
           },
           "from_email": {
             "type": "string",
@@ -7746,24 +9137,37 @@
           },
           "from_name": {
             "type": "string",
-            "maxLength": 255
+            "maxLength": 100,
+            "description": "Harf, rakam, boşluk ve . - _ ' & kullanılabilir."
           },
           "reply_to": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "email",
+            "maxLength": 255,
+            "description": "Gönderim alan adında ya da aynı kök alan adının ağacında olmalı."
+          },
+          "preview_text": {
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 255
           },
-          "html_content": {
-            "type": "string"
-          },
-          "message_type": {
-            "type": "string",
-            "enum": [
-              "marketing",
-              "transactional",
-              "system"
+          "template_id": {
+            "type": [
+              "integer",
+              "null"
             ],
-            "default": "marketing"
+            "description": "Paneldeki şablonun numarası. `html_content` ile birlikte verilirse şablon geçerlidir."
+          },
+          "html_content": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sending_domain_id": {
             "type": "integer"
@@ -7772,13 +9176,23 @@
             "type": "array",
             "items": {
               "type": "integer"
-            }
+            },
+            "description": "Tek hedef: en çok bir liste (`segment_ids` ile birlikte verilmez)."
           },
           "segment_ids": {
             "type": "array",
             "items": {
               "type": "integer"
-            }
+            },
+            "description": "Tek hedef: en çok bir segment."
+          },
+          "message_type": {
+            "type": "string",
+            "enum": [
+              "marketing",
+              "transactional"
+            ],
+            "default": "marketing"
           }
         },
         "required": [
@@ -7787,6 +9201,84 @@
           "from_email",
           "from_name"
         ]
+      },
+      "CampaignUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "from_email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 255,
+            "description": "Hesabın doğrulanmış gönderim alan adlarından birinde olmalı."
+          },
+          "from_name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Harf, rakam, boşluk ve . - _ ' & kullanılabilir."
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "maxLength": 255,
+            "description": "Gönderim alan adında ya da aynı kök alan adının ağacında olmalı."
+          },
+          "preview_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "template_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Paneldeki şablonun numarası. `html_content` ile birlikte verilirse şablon geçerlidir."
+          },
+          "html_content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sending_domain_id": {
+            "type": "integer"
+          },
+          "list_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Tek hedef: en çok bir liste (`segment_ids` ile birlikte verilmez)."
+          },
+          "segment_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Tek hedef: en çok bir segment."
+          },
+          "message_type": {
+            "type": "string",
+            "enum": [
+              "marketing",
+              "transactional"
+            ]
+          }
+        },
+        "description": "Yalnız gönderilen alan değişir. `list_ids` ya da `segment_ids` gönderilirse hedef tümüyle yenisiyle değişir (boş dizi hedefi kaldırır). `html_content` tek başına gönderilirse şablon bağı kalkar."
       },
       "EcommerceEvent": {
         "type": "object",
@@ -7954,7 +9446,7 @@
       },
       "Unauthorized": {
         "summary": "Kimlik doğrulanamadı",
-        "description": "`unauthorized` (anahtar yok), `invalid_api_key`, `expired_api_key`.",
+        "description": "`unauthorized` (anahtar yok), `invalid_api_key`, `expired_api_key`. Başarısız kimlik doğrulamalar IP adresi başına dakikada 120 ile sınırlıdır; aşılırsa `429 rate_limited` döner.",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -7986,7 +9478,7 @@
       },
       "Forbidden": {
         "summary": "Yetkisiz",
-        "description": "`insufficient_scope` (+`required_ability`), `ip_not_allowed`, `tenant_inactive`, `credential_inactive`, `no_sending_credential`, `domain_not_allowed` (+`allowed_domains`), `domain_scope_restricted`, `account_identity_incomplete`.",
+        "description": "`insufficient_scope` (+`required_ability`), `ip_not_allowed`, `tenant_inactive`, `credential_inactive`, `no_sending_credential` (yalnız gönderim uçlarında: `/send`, `/email/send`, `/send/batch`, `/email/batch`), `domain_not_allowed` (+`allowed_domains`), `domain_scope_restricted`, `account_identity_incomplete`.",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -8018,7 +9510,7 @@
       },
       "Conflict": {
         "summary": "Çakışma",
-        "description": "Uca özgü kod (ör. `idempotency_key_reused`, `idempotency_in_progress`, `template_exists`, `not_cancellable`, `domain_exists`, `domain_in_use`).",
+        "description": "Uca özgü kod (ör. `idempotency_key_reused`, `idempotency_in_progress`, `template_exists`, `not_cancellable`, `not_draft`, `domain_exists`, `domain_in_use`).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -8050,7 +9542,7 @@
       },
       "TooManyRequests": {
         "summary": "Çok fazla istek",
-        "description": "Dakikalık hız sınırı: `rate_limited` (+`retry_after`, `Retry-After` başlığı). Gönderimde günlük/aylık limit: `daily_limit_exceeded`, `monthly_limit_exceeded`, `rate_limit_exceeded`; aynı alıcıya kısa sürede çok ileti: `recipient_rate_limited` (+`limit`, `window_minutes`).",
+        "description": "Dakikalık hız sınırı: `rate_limited` (+`retry_after`, `Retry-After` başlığı); kimliği doğrulanmış isteklerde hesap başına sayılır. Gönderimde günlük/aylık limit: `daily_limit_exceeded`, `monthly_limit_exceeded`, `rate_limit_exceeded`; aynı alıcıya kısa sürede çok ileti: `recipient_rate_limited` (+`limit`, `window_minutes`).",
         "headers": {
           "X-Request-Id": {
             "$ref": "#/components/headers/XRequestId"
@@ -8063,6 +9555,22 @@
           },
           "X-RateLimit-Remaining": {
             "$ref": "#/components/headers/RateLimitRemaining"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "QueueUnavailable": {
+        "summary": "Kuyruğa alınamadı",
+        "description": "`queue_unavailable`: ileti kuyruğa alınamadı ve gönderilmedi; birkaç saniye sonra aynı istekle yeniden deneyin.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/XRequestId"
           }
         },
         "content": {
@@ -8111,7 +9619,7 @@
           "minLength": 8,
           "maxLength": 64
         },
-        "description": "İsteğe bağlı kendi istek kimliğiniz; yanıtta aynen döner."
+        "description": "İsteğe bağlı kendi istek kimliğiniz (8-64 karakter); yanıtta aynen döner. Panelde Ayarlar → API günlüğünde ilk 32 karakteriyle saklanır ve aranır."
       },
       "Page": {
         "name": "page",
@@ -8280,12 +9788,12 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Api-Key",
-        "description": "Önerilen yöntem."
+        "description": "Önerilen yöntem. Hesap API anahtarı (Ayarlar → API anahtarları; `str_` ile başlar; yetki, IP, alan adı ve son kullanma ayarlıdır) ya da SMTP kullanıcısının anahtarı (İşlemsel e-posta sayfası; yalnız gönderim ve doğrulama). Etkin SMTP kullanıcısı yalnız gönderim uçlarında gerekir; kişi, liste, segment, şablon, doğrulama, hesap ve alan adı uçları hesap API anahtarıyla SMTP kullanıcısı olmadan da çalışır. Döndürmede yeni değer üretilir, eski değer 24 saat çalışır; süreli anahtar ilk süresi kadar yeniden süre alır, süresiz anahtar süresiz kalır, süresi dolmuş anahtar döndürülemez (yeni anahtar oluşturun)."
       },
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Aynı API anahtarı `Authorization: Bearer <anahtar>` biçiminde."
+        "description": "Aynı API anahtarı `Authorization: Bearer <anahtar>` biçiminde (`X-Api-Key` ile aynı doğrulama)."
       }
     }
   }

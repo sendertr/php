@@ -15,6 +15,7 @@ use SenderTR\Exception\SenderTRException;
 use SenderTR\Exception\ServerException;
 use SenderTR\Exception\TransportException;
 use SenderTR\Message\SendRequest;
+use SenderTR\Tests\Support\Fixtures;
 use SenderTR\Tests\Support\SdkTestCase;
 
 final class RetryTest extends SdkTestCase
@@ -394,5 +395,31 @@ final class RetryTest extends SdkTestCase
         $this->expectException(\SenderTR\Exception\IdempotencyInProgressException::class);
 
         $this->client()->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), 'order-7');
+    }
+
+    #[Test]
+    public function queueUnavailableIsRetriedWithTheSameKey(): void
+    {
+        $this->mock->json(503, ['error' => 'queue_unavailable', 'message' => 'Kuyruğa alınamadı']);
+        $this->mock->json(202, Fixtures::sendAccepted());
+
+        $this->client($this->profile(maxAttempts: 2))->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'), 'siparis-1001');
+
+        self::assertSame(2, $this->mock->count());
+        self::assertSame('siparis-1001', $this->mock->last()->getHeaderLine('Idempotency-Key'));
+    }
+
+    #[Test]
+    public function queueUnavailableIsAServerException(): void
+    {
+        $this->mock->json(503, ['error' => 'queue_unavailable', 'message' => 'Kuyruğa alınamadı']);
+
+        try {
+            $this->client()->messages()->send(new SendRequest(to: 'a@example.com', subject: 'S'));
+            self::fail('ServerException expected.');
+        } catch (\SenderTR\Exception\ServerException $e) {
+            self::assertSame('queue_unavailable', $e->errorCode);
+            self::assertSame(503, $e->httpStatus);
+        }
     }
 }

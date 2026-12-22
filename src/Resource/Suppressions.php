@@ -16,7 +16,8 @@ use SenderTR\Model\SuppressionRemoval;
 use SenderTR\Response\Page;
 
 /**
- * The suppression list and removal requests (ability `send`):
+ * The suppression list and removal requests (reading needs `suppressions:read`,
+ * which `send` also grants; writing needs `send`):
  * GET/POST /suppressions, GET/DELETE /suppressions/{email},
  * GET/POST /suppressions/removal-requests, GET /suppressions/removal-requests/{id}.
  */
@@ -88,7 +89,9 @@ final class Suppressions
 
     /**
      * DELETE /suppressions/{email}: removes a manual suppression that you
-     * added (in the panel or with create()). Other suppressions are answered
+     * added (in the panel or with create()). If the address also unsubscribed
+     * earlier or has a temporary block, that one stays and is returned in
+     * SuppressionRemoval::$remainingSuppression. Other suppressions are answered
      * with 422 `not_removable` (ValidationException): send a removal request
      * with requestRemoval() instead. An address that is not suppressed is
      * answered with 404 `not_suppressed` (NotFoundException).

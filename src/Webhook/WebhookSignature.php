@@ -21,8 +21,8 @@ use SenderTR\Profile;
  * spec's 5 minutes) away from the current time are rejected, which blocks
  * replays. Always pass the raw request body, before any JSON decoding.
  *
- * The deprecated X-Webhook-Signature header (HMAC of the body without a
- * timestamp) is not accepted, because it offers no replay protection.
+ * This is the only signature the API sends: the old X-Webhook-Signature header
+ * (HMAC of the body without a timestamp) was removed on 1 December 2026.
  *
  *     $verifier = WebhookSignature::fromProfile($registry->get('default')->profile());
  *     $event = $verifier->parseEvent($rawBody, $request->getHeaderLine(WebhookSignature::HEADER));

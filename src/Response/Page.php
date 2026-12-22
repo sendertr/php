@@ -52,6 +52,17 @@ final class Page implements \IteratorAggregate, \Countable
         return $this->result;
     }
 
+    /**
+     * The `warnings` of this page's response, for example ignored query
+     * parameters of GET /messages (empty when there are none).
+     *
+     * @return list<Warning>
+     */
+    public function warnings(): array
+    {
+        return Warning::listFrom($this->result->toArray());
+    }
+
     public function hasNextPage(): bool
     {
         return $this->fetchPage !== null && $this->meta !== null && $this->meta->hasNextPage();

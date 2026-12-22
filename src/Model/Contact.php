@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Model;
 
 use SenderTR\Internal\Data;
+use SenderTR\Response\Warning;
 
 /**
  * A contact (the `Contact` schema). $status is one of the
@@ -19,6 +20,8 @@ final readonly class Contact
      * @param bool|null            $created      for POST /contacts: true when the contact was created (201), false when an
      *                                           existing contact was updated (200); null otherwise
      * @param array<string, mixed> $raw          the decoded payload, as the API returned it
+     * @param list<Warning>        $warnings     what POST /contacts or PUT /contacts/{id} ignored or did not apply
+     *                                           (for example consent after an opt-out)
      */
     public function __construct(
         public ?int $id = null,
@@ -43,12 +46,14 @@ final readonly class Contact
         public ?bool $created = null,
         public ?string $requestId = null,
         public array $raw = [],
+        public array $warnings = [],
     ) {}
 
     /**
-     * @param array<mixed> $data
+     * @param array<mixed>  $data
+     * @param list<Warning> $warnings the response's top-level warnings
      */
-    public static function fromArray(array $data, ?string $requestId = null, ?bool $created = null): self
+    public static function fromArray(array $data, ?string $requestId = null, ?bool $created = null, array $warnings = []): self
     {
         return new self(
             id: Data::int($data, 'id'),
@@ -73,6 +78,7 @@ final readonly class Contact
             created: $created,
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            warnings: $warnings,
         );
     }
 }

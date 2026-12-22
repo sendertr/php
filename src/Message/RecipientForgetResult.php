@@ -16,6 +16,11 @@ final readonly class RecipientForgetResult
      *                                          tracking_events may be null
      * @param list<string>            $retained the kinds of records that are kept (suppression_list, traffic_logs_5651, ...)
      * @param array<string, mixed>    $raw
+     * @param int                     $anonymized    records of the last 48 hours whose address, subject and metadata
+     *                                               were deleted at once; counted in $deleted['delivery_logs']
+     * @param int                     $reviewPending messages waiting for a content review (kept until the decision,
+     *                                               at most 30 days)
+     * @param list<string>            $notProcessedForRestrictedKey record kinds a domain-restricted key does not process
      */
     public function __construct(
         public ?bool $success,
@@ -27,6 +32,9 @@ final readonly class RecipientForgetResult
         public ?string $message,
         public ?string $requestId = null,
         public array $raw = [],
+        public int $anonymized = 0,
+        public int $reviewPending = 0,
+        public array $notProcessedForRestrictedKey = [],
     ) {}
 
     /**
@@ -49,6 +57,9 @@ final readonly class RecipientForgetResult
             message: Data::string($data, 'message'),
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            anonymized: Data::int($data, 'anonymized') ?? 0,
+            reviewPending: Data::int($data, 'review_pending') ?? 0,
+            notProcessedForRestrictedKey: Data::stringList($data, 'not_processed_for_restricted_key') ?? [],
         );
     }
 }

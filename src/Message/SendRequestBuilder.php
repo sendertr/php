@@ -18,7 +18,7 @@ final class SendRequestBuilder
     private ?string $html = null;
     private ?string $text = null;
     private ?string $template = null;
-    /** @var array<string, string>|null */
+    /** @var array<string, string|int|float|bool|null>|null */
     private ?array $variables = null;
     private ?string $fromEmail = null;
     private ?string $fromName = null;
@@ -97,7 +97,7 @@ final class SendRequestBuilder
     }
 
     /**
-     * @param array<string, string>|null $variables
+     * @param array<string, string|int|float|bool|null>|null $variables
      */
     public function template(?string $template, ?array $variables = null): self
     {
@@ -110,7 +110,7 @@ final class SendRequestBuilder
     }
 
     /**
-     * @param array<string, string>|null $variables
+     * @param array<string, string|int|float|bool|null>|null $variables
      */
     public function variables(?array $variables): self
     {
@@ -119,7 +119,7 @@ final class SendRequestBuilder
         return $this;
     }
 
-    public function variable(string $name, string $value): self
+    public function variable(string $name, string|int|float|bool|null $value): self
     {
         $this->variables ??= [];
         $this->variables[$name] = $value;
