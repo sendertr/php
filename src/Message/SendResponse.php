@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Message;
 
 use SenderTR\Internal\Data;
+use SenderTR\Response\Warning;
 
 /**
  * The response of POST /send (the `SendAccepted` schema).
@@ -18,6 +19,7 @@ final readonly class SendResponse
      * @param list<SendRecipient> $recipients
      * @param array<string, mixed> $raw        the decoded response payload
      * @param bool                 $replayed   true when the API replayed an earlier response for the same Idempotency-Key
+     * @param list<Warning>        $warnings   ignored fields and unapplied options; they do not stop the message
      */
     public function __construct(
         public ?bool $success,
@@ -31,6 +33,7 @@ final readonly class SendResponse
         public ?\DateTimeImmutable $sendAt = null,
         public array $recipients = [],
         public bool $replayed = false,
+        public array $warnings = [],
     ) {}
 
     /**
@@ -50,6 +53,20 @@ final readonly class SendResponse
             sendAt: Data::dateTime($data, 'send_at'),
             recipients: Data::objects($data, 'recipients', SendRecipient::fromArray(...)),
             replayed: $replayed,
+            warnings: Warning::listFrom($data),
         );
+    }
+
+    /**
+     * The cc/bcc copies that could not be queued and were not sent
+     * (`status: failed`, `reason: queue_unavailable`). Retry them only for
+     * those addresses, with a new Idempotency-Key: the key of this request
+     * replays this response.
+     *
+     * @return list<SendRecipient>
+     */
+    public function failedRecipients(): array
+    {
+        return array_values(array_filter($this->recipients, static fn(SendRecipient $recipient): bool => $recipient->isFailed()));
     }
 }

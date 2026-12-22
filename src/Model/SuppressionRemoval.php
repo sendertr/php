@@ -12,13 +12,16 @@ use SenderTR\Internal\Data;
 final readonly class SuppressionRemoval
 {
     /**
-     * @param array<string, mixed> $raw the decoded payload, as the API returned it
+     * @param array<string, mixed> $raw                  the decoded payload, as the API returned it
+     * @param Suppression|null     $remainingSuppression a suppression that still applies after the removal (for
+     *                                                   example an earlier unsubscribe); null when none does
      */
     public function __construct(
         public ?string $email = null,
         public bool $removed = false,
         public ?string $requestId = null,
         public array $raw = [],
+        public ?Suppression $remainingSuppression = null,
     ) {}
 
     /**
@@ -31,6 +34,7 @@ final readonly class SuppressionRemoval
             removed: Data::bool($data, 'removed') ?? false,
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            remainingSuppression: Data::object($data, 'remaining_suppression', Suppression::fromArray(...)),
         );
     }
 }

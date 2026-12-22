@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Message;
 
 use SenderTR\Internal\Data;
+use SenderTR\Response\Warning;
 
 /**
  * The result of one message of POST /send/batch: `BatchResultAccepted`
@@ -18,6 +19,7 @@ final readonly class BatchResult
      * @param array<string, list<string>> $errors       field errors of a rejected message (the `fields` object of the
      *                                                  result; `errors` is read when `fields` is absent)
      * @param array<string, mixed>        $raw
+     * @param list<Warning>               $warnings     ignored fields and unapplied options of this message
      */
     public function __construct(
         public int $index,
@@ -32,6 +34,7 @@ final readonly class BatchResult
         public ?string $message = null,
         public array $errors = [],
         public array $raw = [],
+        public array $warnings = [],
     ) {}
 
     /**
@@ -61,6 +64,7 @@ final readonly class BatchResult
             message: Data::string($data, 'message'),
             errors: $errors,
             raw: Data::stringKeys($data),
+            warnings: Warning::listFrom($data),
         );
     }
 }

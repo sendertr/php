@@ -12,7 +12,7 @@ use SenderTR\Tests\Support\Fixtures;
 use SenderTR\Tests\Support\SdkTestCase;
 
 /**
- * Field-level mapping of the response schemas of spec v1.3.0 to the DTOs.
+ * Field-level mapping of the response schemas of spec v1.11.0 to the DTOs.
  */
 final class ResponseMappingTest extends SdkTestCase
 {
@@ -479,5 +479,231 @@ final class ResponseMappingTest extends SdkTestCase
         self::assertSame('hard_bounce', $existing->reason, 'A weightier existing suppression is not overwritten.');
         self::assertTrue($removed->removed);
         self::assertSame('ayse@example.com', $removed->email);
+    }
+
+    #[Test]
+    public function sendWarningsAndCopiesThatCouldNotBeQueued(): void
+    {
+        $accepted = Fixtures::sendAccepted();
+        $accepted['recipients'] = [
+            ['email' => 'ayse@example.com', 'role' => 'to', 'id' => 'msg_1', 'message_id' => 'a@x', 'status' => 'queued'],
+            ['email' => 'muhasebe@example.com', 'role' => 'cc', 'id' => null, 'message_id' => null, 'status' => 'failed', 'reason' => 'queue_unavailable'],
+        ];
+        $accepted['warnings'] = [['field' => 'from', 'message' => 'from_email kullanın']];
+        $this->mock->json(202, $accepted);
+        $this->mock->json(200, [
+            'accepted' => 1, 'rejected' => 0,
+            'results' => [['index' => 0, 'success' => true, 'id' => 'msg_2', 'warnings' => [['field' => 'variables', 'message' => 'W']]]],
+            'warnings' => [['field' => 'defaults.tag', 'message' => 'tags kullanın']],
+        ]);
+
+        $client = $this->client();
+        $response = $client->messages()->send(new SendRequest(to: 'ayse@example.com', subject: 'S', text: 'T'));
+        $batch = $client->messages()->sendBatch([new SendRequest(to: 'a@example.com')]);
+
+        self::assertSame('from', $response->warnings[0]->field);
+        self::assertSame('from_email kullanın', $response->warnings[0]->message);
+        self::assertNull($response->warnings[0]->index);
+        self::assertCount(1, $response->failedRecipients());
+        self::assertSame('muhasebe@example.com', $response->failedRecipients()[0]->email);
+        self::assertSame('queue_unavailable', $response->failedRecipients()[0]->reason);
+        self::assertFalse($response->recipients[0]->isFailed());
+        self::assertSame('defaults.tag', $batch->warnings[0]->field);
+        self::assertSame('variables', $batch->results[0]->warnings[0]->field);
+    }
+
+    #[Test]
+    public function messageSearchAndItsWarnings(): void
+    {
+        $this->mock->json(200, Fixtures::page(Fixtures::message(), 1, 2) + ['warnings' => [['field' => 'from', 'message' => 'Son 30 gün']]]);
+        $this->mock->json(200, Fixtures::page(Fixtures::message(), 2, 2));
+
+        $page = $this->client()->messages()->list(to: 'ayse@example.com', tag: 'siparis', subject: 'Sipariş', perPage: 1);
+
+        self::assertRequest($this->mock->last(), 'GET', '/messages?to=ayse%40example.com&tag=siparis&subject=Sipari%C5%9F&per_page=1');
+        self::assertSame('from', $page->warnings()[0]->field);
+        $next = $page->nextPage();
+        self::assertNotNull($next);
+        self::assertRequest($this->mock->last(), 'GET', '/messages?to=ayse%40example.com&tag=siparis&subject=Sipari%C5%9F&per_page=1&page=2');
+        self::assertSame([], $next->warnings());
+    }
+
+    #[Test]
+    public function statsAndAccountPlan(): void
+    {
+        $this->mock->json(200, ['data' => Fixtures::stats()]);
+        $this->mock->json(200, ['data' => Fixtures::account()]);
+
+        $client = $this->client();
+        $stats = $client->messages()->stats();
+        self::assertRequest($this->mock->last(), 'GET', '/stats');
+        $account = $client->account()->me();
+
+        self::assertSame(7, $stats->days);
+        self::assertSame('2026-11-04', $stats->from?->format('Y-m-d'));
+        self::assertSame('2026-11-10', $stats->to?->format('Y-m-d'));
+        self::assertSame(197, $stats->transactional?->delivered);
+        self::assertSame(98.5, $stats->transactional->rates?->delivery);
+        self::assertSame(0.0, $stats->transactional->rates->complaint);
+        self::assertNull($stats->transactional->rates->ctor);
+        self::assertSame('free', $account->plan?->code);
+        self::assertSame(1000, $account->limits?->transactionalDaily);
+        self::assertNull($account->limits->transactionalMonthly);
+        self::assertSame(2450, $account->usage?->transactionalThisMonth);
+        self::assertTrue($account->can('messages:read'), '`send` grants it.');
+        self::assertTrue($account->can('suppressions:read'));
+        self::assertFalse($account->can('webhooks'));
+        self::assertTrue(\SenderTR\Model\Account::fromArray(['abilities' => ['*']])->can('webhooks'));
+        self::assertFalse(\SenderTR\Model\Account::fromArray(['abilities' => ['messages:read']])->can('send'));
+    }
+
+    #[Test]
+    public function statsDaysAreLimited(): void
+    {
+        $this->expectException(\SenderTR\Exception\InvalidArgumentException::class);
+        $this->client()->messages()->stats(91);
+    }
+
+    #[Test]
+    public function webhookSubscriptionsAndSamples(): void
+    {
+        $this->mock->json(200, ['data' => Fixtures::webhook(), 'warnings' => [['field' => 'url', 'message' => 'Zaten var']]]);
+        $this->mock->json(201, ['data' => Fixtures::webhook(true)]);
+        $this->mock->json(200, ['data' => ['is_active' => false] + Fixtures::webhook(), 'warnings' => [['field' => 'events', 'message' => 'W']]]);
+        $campaign = ['event' => 'opened', 'id' => 'evt_ornek_opened', 'timestamp' => Fixtures::AT, 'data' => [
+            'source' => 'campaign', 'campaign_id' => 88, 'message_id' => 918273, 'email' => 'ayse@example.com', 'timestamp' => '2026-06-01 14:09:40',
+        ]];
+        $this->mock->json(200, [Fixtures::webhookEvent(), $campaign]);
+        $this->mock->json(200, [Fixtures::webhookEvent(), $campaign]);
+
+        $client = $this->client();
+        $existing = $client->webhooks()->create('https://example.com/hook', ['delivered']);
+        $created = $client->webhooks()->create('https://example.com/hook2', ['delivered']);
+        $updated = $client->webhooks()->update(5, url: 'https://example.com/hook3', isActive: false);
+        self::assertRequest($this->mock->last(), 'PATCH', '/webhooks/5', ['url' => 'https://example.com/hook3', 'is_active' => false]);
+        $samples = $client->webhooks()->samples('opened');
+        $first = $client->webhooks()->sample('opened');
+
+        self::assertFalse($existing->created);
+        self::assertNull($existing->secret);
+        self::assertSame('url', $existing->warnings[0]->field);
+        self::assertSame(2, $existing->failCount);
+        self::assertSame(Fixtures::AT, $existing->lastTriggeredAt?->format(\DATE_ATOM));
+        self::assertSame('api', $existing->createdVia);
+        self::assertTrue($created->created);
+        self::assertSame(64, \strlen((string) $created->secret));
+        self::assertSame([], $created->warnings);
+        self::assertFalse($updated->isActive);
+        self::assertNull($updated->created);
+        self::assertSame('events', $updated->warnings[0]->field);
+        self::assertCount(2, $samples);
+        self::assertSame('campaign', $samples[1]->data?->source);
+        self::assertSame(88, $samples[1]->data->campaignId);
+        self::assertSame('918273', $samples[1]->data->messageId);
+        self::assertSame('transactional', $first->data?->source);
+    }
+
+    #[Test]
+    public function updatingAWebhookNeedsAField(): void
+    {
+        $this->expectException(\SenderTR\Exception\InvalidArgumentException::class);
+        $this->client()->webhooks()->update(5);
+    }
+
+    #[Test]
+    public function domainVerifiedAndComplaintEvents(): void
+    {
+        $domain = \SenderTR\Webhook\WebhookEvent::fromArray([
+            'event' => 'domain.verified', 'id' => 'evt_1', 'timestamp' => Fixtures::AT,
+            'data' => ['domain_id' => 12, 'domain' => 'magaza-ornek.com', 'verified_at' => Fixtures::AT, 'timestamp' => Fixtures::AT],
+        ]);
+        $complaint = \SenderTR\Webhook\WebhookEventData::fromArray(['source' => 'transactional', 'reporter' => 'microsoft', 'type' => 'abuse', 'transactional_id' => 7]);
+
+        self::assertSame(\SenderTR\Enum\WebhookEventType::DomainVerified, \SenderTR\Enum\WebhookEventType::from((string) $domain->event));
+        self::assertNull($domain->data?->source);
+        self::assertSame(12, $domain->data?->domainId);
+        self::assertSame('magaza-ornek.com', $domain->data->domain);
+        self::assertSame(Fixtures::AT, $domain->data->verifiedAt?->format(\DATE_ATOM));
+        self::assertSame('microsoft', $complaint->reporter);
+        self::assertSame('abuse', $complaint->type);
+        self::assertSame('7', $complaint->transactionalId);
+    }
+
+    #[Test]
+    public function campaignTemplateAndPreviewText(): void
+    {
+        $this->mock->json(200, ['data' => ['preview_text' => 'Seçili ürünlerde', 'template_id' => 4] + Fixtures::campaign()]);
+
+        $campaign = $this->client()->campaigns()->update(12, ['template_id' => 4, 'list_ids' => []]);
+
+        self::assertRequest($this->mock->last(), 'PUT', '/campaigns/12', ['template_id' => 4, 'list_ids' => []]);
+        self::assertSame('Seçili ürünlerde', $campaign->previewText);
+        self::assertSame(4, $campaign->templateId);
+    }
+
+    #[Test]
+    public function aCampaignUpdateNeedsAKnownField(): void
+    {
+        $this->expectException(\SenderTR\Exception\InvalidArgumentException::class);
+        $this->client()->campaigns()->update(12, ['status' => 'sent']);
+    }
+
+    #[Test]
+    public function verificationCodesChargesAndBulkWarnings(): void
+    {
+        $item = ['smtp_message' => null, 'result' => 'invalid', 'kod' => 'sozdizimi', 'charged' => false, 'message' => 'emails[2] (3. adres): geçersiz'] + Fixtures::verification('gecersiz');
+        $this->mock->json(200, [
+            'results' => [Fixtures::verification(), ['charged' => false] + Fixtures::verification(), $item],
+            'warnings' => [['index' => 1, 'field' => 'emails[1]', 'message' => 'Tekrarlı adres']],
+        ]);
+        $this->mock->json(200, ['result' => 'kep', 'kod' => 'kep', 'warnings' => [['field' => 'email', 'message' => 'W']]] + Fixtures::verification());
+
+        $client = $this->client();
+        $results = $client->verifyBulk(['ayse@example.com', 'AYSE@example.com', 'gecersiz']);
+        $kep = $client->verify('ayse@example.com');
+
+        self::assertTrue($results[0]->charged);
+        self::assertSame([], $results[0]->warnings);
+        self::assertFalse($results[1]->charged);
+        self::assertSame(1, $results[1]->warnings[0]->index);
+        self::assertSame('sozdizimi', $results[2]->code);
+        self::assertNull($results[2]->smtpMessage);
+        self::assertSame('emails[2] (3. adres): geçersiz', $results[2]->message);
+        self::assertSame(\SenderTR\Enum\VerificationStatus::Kep->value, $kep->result);
+        self::assertSame('kep', $kep->code);
+        self::assertSame('email', $kep->warnings[0]->field);
+    }
+
+    #[Test]
+    public function forgetRemainingSuppressionTemplateAndContactWarnings(): void
+    {
+        $this->mock->json(200, [
+            'success' => true, 'email' => 'a***@example.com', 'deleted' => ['delivery_logs' => 3], 'skipped_in_progress' => 0, 'anonymized' => 2,
+            'review_pending' => 1, 'not_processed_for_restricted_key' => ['verification_results'], 'suppressed' => true, 'retained' => [], 'message' => 'OK',
+        ]);
+        $this->mock->json(200, ['data' => ['email' => 'ayse@example.com', 'removed' => true, 'remaining_suppression' => Fixtures::suppression()]]);
+        $this->mock->json(200, ['data' => ['unchanged' => true] + Fixtures::template()]);
+        $warnings = [['field' => 'consent_status', 'message' => 'Ret bildirmiş']];
+        $this->mock->json(200, ['data' => Fixtures::contact(), 'warnings' => $warnings]);
+        $this->mock->json(200, ['data' => Fixtures::contact(), 'warnings' => $warnings]);
+        $this->mock->json(200, ['created' => 1, 'updated' => 0, 'failed' => 0, 'errors' => [], 'warnings' => [['index' => 0] + $warnings[0]]]);
+
+        $client = $this->client();
+        $forgotten = $client->recipients()->forget('ayse@example.com');
+        $removed = $client->suppressions()->delete('ayse@example.com');
+        $template = $client->templates()->newVersion('siparis-alindi', ['from_name' => null]);
+        self::assertRequest($this->mock->last(), 'PUT', '/templates/siparis-alindi', ['from_name' => null]);
+        $upserted = $client->contacts()->upsert(['email' => 'ayse@example.com']);
+        $updated = $client->contacts()->update(42, ['status' => 'active']);
+        $bulk = $client->contacts()->bulkUpsert([['email' => 'ayse@example.com']]);
+
+        self::assertSame(2, $forgotten->anonymized);
+        self::assertSame(1, $forgotten->reviewPending);
+        self::assertSame(['verification_results'], $forgotten->notProcessedForRestrictedKey);
+        self::assertSame('hard_bounce', $removed->remainingSuppression?->reason);
+        self::assertTrue($template->unchanged);
+        self::assertSame('consent_status', $upserted->warnings[0]->field);
+        self::assertSame('consent_status', $updated->warnings[0]->field);
+        self::assertSame(0, $bulk->warnings[0]->index);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Model;
 
 use SenderTR\Internal\Data;
+use SenderTR\Response\Warning;
 
 /**
  * The response of POST /contacts/bulk (the `ContactBulkResult` schema).
@@ -13,7 +14,8 @@ final readonly class ContactBulkResult
 {
     /**
      * @param list<ContactBulkError> $errors
-     * @param array<string, mixed>   $raw    the decoded payload, as the API returned it
+     * @param array<string, mixed>   $raw      the decoded payload, as the API returned it
+     * @param list<Warning>          $warnings per-row warnings ($index is the position in the request)
      */
     public function __construct(
         public ?int $created = null,
@@ -22,6 +24,7 @@ final readonly class ContactBulkResult
         public array $errors = [],
         public ?string $requestId = null,
         public array $raw = [],
+        public array $warnings = [],
     ) {}
 
     /**
@@ -36,6 +39,7 @@ final readonly class ContactBulkResult
             errors: Data::objects($data, 'errors', ContactBulkError::fromArray(...)),
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            warnings: Warning::listFrom($data),
         );
     }
 }

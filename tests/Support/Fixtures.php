@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SenderTR\Tests\Support;
 
 /**
- * Response payloads shaped like the response schemas of spec v1.3.0.
+ * Response payloads shaped like the response schemas of spec v1.11.0.
  */
 final class Fixtures
 {
@@ -110,6 +110,22 @@ final class Fixtures
     /**
      * @return array<string, mixed>
      */
+    public static function stats(): array
+    {
+        return [
+            'days' => 7,
+            'from' => '2026-11-04',
+            'to' => '2026-11-10',
+            'transactional' => [
+                'sent' => 200, 'delivered' => 197, 'bounced' => 3, 'complained' => 0, 'deferred' => 1, 'failed' => 2, 'opened' => 120, 'clicked' => 30,
+                'rates' => ['delivery' => 98.5, 'bounce' => 1.5, 'complaint' => 0, 'open' => 60.9, 'click' => 15.2, 'ctor' => null],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function contentCheck(): array
     {
         return [
@@ -133,6 +149,7 @@ final class Fixtures
         return [
             'email' => $email, 'result' => 'catch_all', 'score' => 70, 'mx_found' => true, 'smtp_check' => true, 'smtp_message' => '250 OK',
             'is_disposable' => false, 'is_role_based' => false, 'is_catch_all' => true, 'is_spam_trap' => false,
+            'kod' => 'catch_all', 'charged' => true,
         ];
     }
 
@@ -150,6 +167,9 @@ final class Fixtures
             ],
             'sending_domains' => ['kirtasiyedunyasi.example'],
             'abilities' => ['send', 'templates'],
+            'plan' => ['code' => 'free', 'name' => 'Ücretsiz'],
+            'limits' => ['transactional_daily' => 1000, 'transactional_monthly' => null],
+            'usage' => ['transactional_today' => 120, 'transactional_this_month' => 2450],
         ];
     }
 
@@ -184,6 +204,7 @@ final class Fixtures
         return [
             'id' => 5, 'url' => 'https://kirtasiyedunyasi.example/hooks/sendertr', 'events' => ['delivered', 'bounced'],
             'is_active' => true, 'created_at' => self::AT,
+            'fail_count' => 2, 'last_triggered_at' => self::AT, 'created_via' => 'api',
         ] + ($withSecret ? ['secret' => str_repeat('ab', 32)] : []);
     }
 

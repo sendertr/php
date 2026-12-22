@@ -38,6 +38,7 @@ use SenderTR\Model\EcommerceResult;
 use SenderTR\Model\MailingList;
 use SenderTR\Model\RemovalRequest;
 use SenderTR\Model\Segment;
+use SenderTR\Model\Stats;
 use SenderTR\Model\Suppression;
 use SenderTR\Model\SuppressionRemoval;
 use SenderTR\Model\Template;
@@ -83,6 +84,11 @@ final class OperationsTest extends SdkTestCase
             static fn(Client $c): mixed => $c->messages()->list(MessageStatus::Rejected, new \DateTimeImmutable('2026-11-01'), '2026-11-09', 50, 2),
             200, 'GET', '/messages?status=rejected&from=2026-11-01&to_date=2026-11-09&per_page=50&page=2', null,
             Fixtures::page(Fixtures::message(), 2, 2), Page::class,
+        ];
+        yield 'GET /stats' => [
+            static fn(Client $c): mixed => $c->messages()->stats(7),
+            200, 'GET', '/stats?days=7', null,
+            $data(Fixtures::stats()), Stats::class,
         ];
         yield 'GET /messages/{id}' => [
             static fn(Client $c): mixed => $c->messages()->get('msg_01K6PZ3Q9E8W2V7XJ4N0B5C8RD'),
@@ -200,6 +206,16 @@ final class OperationsTest extends SdkTestCase
             static fn(Client $c): mixed => $c->webhooks()->sample(WebhookEventType::Bounced),
             200, 'GET', '/webhooks/sample?event=bounced', null,
             [Fixtures::webhookEvent()], WebhookEvent::class,
+        ];
+        yield 'GET /webhooks/{id}' => [
+            static fn(Client $c): mixed => $c->webhooks()->get(5),
+            200, 'GET', '/webhooks/5', null,
+            $data(Fixtures::webhook()), WebhookSubscription::class,
+        ];
+        yield 'PATCH /webhooks/{id}' => [
+            static fn(Client $c): mixed => $c->webhooks()->update(5, events: [WebhookEventType::DomainVerified], isActive: true),
+            200, 'PATCH', '/webhooks/5', ['events' => ['domain.verified'], 'is_active' => true],
+            $data(Fixtures::webhook()), WebhookSubscription::class,
         ];
         yield 'DELETE /webhooks/{id}' => [
             static fn(Client $c): mixed => $c->webhooks()->delete(5),
@@ -337,6 +353,16 @@ final class OperationsTest extends SdkTestCase
             static fn(Client $c): mixed => $c->campaigns()->get(12),
             200, 'GET', '/campaigns/12', null,
             $data(Fixtures::campaign()), Campaign::class,
+        ];
+        yield 'PUT /campaigns/{id}' => [
+            static fn(Client $c): mixed => $c->campaigns()->update(12, ['subject' => 'Yaz indirimi başladı', 'preview_text' => null]),
+            200, 'PUT', '/campaigns/12', ['subject' => 'Yaz indirimi başladı', 'preview_text' => null],
+            $data(Fixtures::campaign()), Campaign::class,
+        ];
+        yield 'DELETE /campaigns/{id}' => [
+            static fn(Client $c): mixed => $c->campaigns()->delete(12),
+            200, 'DELETE', '/campaigns/12', null,
+            ['data' => ['deleted' => true, 'id' => 12]], Deletion::class,
         ];
     }
 

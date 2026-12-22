@@ -16,17 +16,19 @@ use SenderTR\Message\MessageCancellation;
 use SenderTR\Message\SendOutcome;
 use SenderTR\Message\SendRequest;
 use SenderTR\Message\SendResponse;
+use SenderTR\Model\Stats;
 use SenderTR\Profile;
 use SenderTR\Response\Page;
 
 /**
  * Transactional sending and the message log: POST /send, POST /send/batch,
- * GET /messages, GET /messages/{id}, DELETE /messages/{id}.
+ * GET /messages, GET /messages/{id}, DELETE /messages/{id}, GET /stats.
  */
 final class Messages
 {
     public const int BATCH_LIMIT = 500;
     public const int PER_PAGE_MAX = 100;
+    public const int STATS_DAYS_MAX = 90;
 
     /**
      * @internal use Client::messages()
@@ -37,7 +39,11 @@ final class Messages
     ) {}
 
     /**
-     * POST /send. Profile defaults fill in unset fields.
+     * POST /send. Profile defaults fill in unset fields. Check
+     * SendResponse::$warnings and SendResponse::failedRecipients().
+     *
+     * When the message cannot be queued the API answers 503
+     * `queue_unavailable` (ServerException): nothing was sent.
      *
      * When retries are enabled and no key is given, an Idempotency-Key is
      * generated and reused across the retries of this call.
@@ -155,12 +161,20 @@ final class Messages
 
     /**
      * GET /messages, newest first, limited to the plan's retention window
-     * (`meta.retention_months`, in Page::result()).
+     * (`meta.retention_months`, in Page::result()). Reading needs
+     * `messages:read`, which `send` also grants.
+     *
+     * The $to, $tag and $subject searches cover the last 30 days
+     * (`meta.search_days`); Page::warnings() tells what was narrowed or
+     * ignored.
      *
      * @param \DateTimeInterface|string|null $from    start date (Y-m-d)
      * @param \DateTimeInterface|string|null $toDate  end date (Y-m-d)
      * @param int|null                       $perPage 1 to 100 (API default 25)
      * @param int|null                       $page    the first page to fetch (default 1)
+     * @param string|null                    $to      recipient address (exact match; for the end date use $toDate)
+     * @param string|null                    $tag     messages that have this tag
+     * @param string|null                    $subject text contained in the subject
      *
      * @return Page<Message>
      */
@@ -170,15 +184,37 @@ final class Messages
         \DateTimeInterface|string|null $toDate = null,
         ?int $perPage = null,
         ?int $page = null,
+        ?string $to = null,
+        ?string $tag = null,
+        ?string $subject = null,
     ): Page {
         $query = Validate::withoutNulls([
             'status' => $status instanceof MessageStatus ? $status->value : ($status === '' ? null : $status),
             'from' => Validate::date($from, 'from'),
             'to_date' => Validate::date($toDate, 'to_date'),
+            'to' => $to === '' ? null : $to,
+            'tag' => $tag === '' ? null : $tag,
+            'subject' => $subject === '' ? null : $subject,
             'per_page' => Validate::perPage($perPage, self::PER_PAGE_MAX),
         ]);
 
         return Paginator::fetch($this->transport, '/messages', $query, static fn(array $item): Message => Message::fromArray($item), Validate::page($page));
+    }
+
+    /**
+     * GET /stats: transactional counts and rates of the last $days days,
+     * including today (ability `messages:read`, which `send` also grants).
+     *
+     * @param int|null $days 1 to 90 (API default 30)
+     */
+    public function stats(?int $days = null): Stats
+    {
+        if ($days !== null && ($days < 1 || $days > self::STATS_DAYS_MAX)) {
+            throw new InvalidArgumentException(\sprintf('days must be between 1 and %d, %d given.', self::STATS_DAYS_MAX, $days));
+        }
+        $response = $this->transport->get('/stats', $days === null ? [] : ['days' => $days]);
+
+        return Stats::fromArray($response->data('GET /stats'), $response->requestId);
     }
 
     /**

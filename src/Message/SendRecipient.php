@@ -13,8 +13,8 @@ final readonly class SendRecipient
 {
     /**
      * @param string|null          $role   `to`, `cc` or `bcc`
-     * @param string|null          $status `queued` or `skipped`
-     * @param string|null          $reason why the recipient was skipped
+     * @param string|null          $status `queued`, `skipped` or `failed`
+     * @param string|null          $reason why the recipient was skipped, or `queue_unavailable` when it failed
      * @param array<string, mixed> $raw
      */
     public function __construct(
@@ -46,5 +46,13 @@ final readonly class SendRecipient
     public function isSkipped(): bool
     {
         return $this->status === 'skipped';
+    }
+
+    /**
+     * True when this copy could not be queued and was not sent.
+     */
+    public function isFailed(): bool
+    {
+        return $this->status === 'failed';
     }
 }

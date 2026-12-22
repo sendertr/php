@@ -140,12 +140,29 @@ final class SendRequestTest extends TestCase
         self::assertFalse($base->isEmpty());
     }
 
+    #[Test]
+    public function variablesTakeStringNumberBooleanAndNullValues(): void
+    {
+        $variables = ['ad' => 'Ayşe', 'adet' => 2, 'tutar' => 249.9, 'uye' => true, 'kargo' => false, 'not' => null];
+        $request = SendRequest::fromArray(['to' => 'a@example.com', 'template' => 'a1', 'variables' => $variables]);
+
+        self::assertSame($variables, $request->variables);
+        self::assertSame($variables, $request->toBuilder()->build()->variables);
+        self::assertStringContainsString(
+            '"variables":{"ad":"Ayşe","adet":2,"tutar":249.9,"uye":true,"kargo":false,"not":null}',
+            (string) json_encode($request->toArray(), \JSON_UNESCAPED_UNICODE),
+        );
+        self::assertSame(['adet' => 3], SendRequest::builder()->variable('adet', 3)->build()->variables);
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>}>
      */
     public static function invalidData(): iterable
     {
-        yield 'variables with non-string value' => [['variables' => ['a' => 1]]];
+        yield 'variables with a nested value' => [['variables' => ['a' => ['b' => 'c']]]];
+        yield 'variables with a list value' => [['variables' => ['a' => [1]]]];
+        yield 'variables with a non-finite number' => [['variables' => ['a' => \INF]]];
         yield 'variables as list' => [['variables' => ['a']]];
         yield 'cc not a list of strings' => [['cc' => [1]]];
         yield 'expires_in too small' => [['expires_in' => 59]];

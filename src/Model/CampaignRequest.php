@@ -9,7 +9,9 @@ use SenderTR\Internal\Validate;
 
 /**
  * Request body of POST /campaigns (the `CampaignCreate` schema). The campaign
- * is created as a draft.
+ * is created as a draft. Its message type is `marketing` or `transactional`,
+ * it targets at most one list or one segment, and a template_id wins over
+ * html_content.
  */
 final readonly class CampaignRequest
 {
@@ -21,6 +23,8 @@ final readonly class CampaignRequest
     /**
      * @param list<int>|null $listIds
      * @param list<int>|null $segmentIds
+     * @param string|null    $previewText shown next to the subject in the inbox
+     * @param int|null       $templateId  a template of the panel
      */
     public function __construct(
         public string $name,
@@ -33,6 +37,8 @@ final readonly class CampaignRequest
         public ?int $sendingDomainId = null,
         ?array $listIds = null,
         ?array $segmentIds = null,
+        public ?string $previewText = null,
+        public ?int $templateId = null,
     ) {
         Validate::nonEmpty($name, 'The campaign name');
         Validate::nonEmpty($subject, 'The campaign subject');
@@ -58,6 +64,8 @@ final readonly class CampaignRequest
             'sending_domain_id' => $this->sendingDomainId,
             'list_ids' => $this->listIds,
             'segment_ids' => $this->segmentIds,
+            'preview_text' => $this->previewText,
+            'template_id' => $this->templateId,
         ]);
     }
 }

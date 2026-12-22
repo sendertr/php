@@ -9,7 +9,9 @@ use SenderTR\Internal\Data;
 /**
  * A campaign (the `Campaign` schema). $status is one of the
  * SenderTR\Enum\CampaignStatus values, $messageType one of SenderTR\Enum\MessageType.
- * $stats and $settings are returned only by GET /campaigns/{id}.
+ * $stats and $settings are returned only by GET /campaigns/{id}. When
+ * $templateId is set, the content is taken from that panel template when the
+ * campaign is submitted for approval.
  */
 final readonly class Campaign
 {
@@ -37,6 +39,8 @@ final readonly class Campaign
         public ?array $settings = null,
         public ?string $requestId = null,
         public array $raw = [],
+        public ?string $previewText = null,
+        public ?int $templateId = null,
     ) {}
 
     /**
@@ -64,6 +68,8 @@ final readonly class Campaign
             settings: Data::array($data, 'settings'),
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            previewText: Data::string($data, 'preview_text'),
+            templateId: Data::int($data, 'template_id'),
         );
     }
 }

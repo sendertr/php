@@ -16,6 +16,8 @@ final readonly class Template
      * @param list<TemplateVariable> $variables
      * @param list<TemplateVersion>  $versions
      * @param array<string, mixed>   $raw       the decoded payload, as the API returned it
+     * @param bool                   $unchanged true when PUT /templates/{key} found the content equal to the active
+     *                                          version and created no new one
      */
     public function __construct(
         public ?string $key = null,
@@ -33,6 +35,7 @@ final readonly class Template
         public ?\DateTimeImmutable $updatedAt = null,
         public ?string $requestId = null,
         public array $raw = [],
+        public bool $unchanged = false,
     ) {}
 
     /**
@@ -56,6 +59,7 @@ final readonly class Template
             updatedAt: Data::dateTime($data, 'updated_at'),
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            unchanged: Data::bool($data, 'unchanged') ?? false,
         );
     }
 }

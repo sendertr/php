@@ -16,6 +16,8 @@ final readonly class Account
      * @param list<CreditLot>      $creditLots
      * @param list<string>         $sendingDomains verified sending domains
      * @param list<string>|null    $abilities      the key's abilities; null when the key is not restricted
+     * @param AccountLimits|null   $limits         transactional sending limits
+     * @param AccountUsage|null    $usage          transactional usage counted against the limits
      * @param array<string, mixed> $raw            the decoded payload, as the API returned it
      */
     public function __construct(
@@ -29,6 +31,9 @@ final readonly class Account
         public ?array $abilities = null,
         public ?string $requestId = null,
         public array $raw = [],
+        public ?AccountPlan $plan = null,
+        public ?AccountLimits $limits = null,
+        public ?AccountUsage $usage = null,
     ) {}
 
     /**
@@ -50,14 +55,23 @@ final readonly class Account
             abilities: Data::stringList($data, 'abilities'),
             requestId: $requestId,
             raw: Data::stringKeys($data),
+            plan: Data::object($data, 'plan', AccountPlan::fromArray(...)),
+            limits: Data::object($data, 'limits', AccountLimits::fromArray(...)),
+            usage: Data::object($data, 'usage', AccountUsage::fromArray(...)),
         );
     }
 
     /**
      * True when the key has the ability, or is not restricted to abilities.
+     * `*` grants everything, and `send` also grants `messages:read` and
+     * `suppressions:read`.
      */
     public function can(string $ability): bool
     {
-        return $this->abilities === null || \in_array($ability, $this->abilities, true);
+        if ($this->abilities === null || \in_array('*', $this->abilities, true) || \in_array($ability, $this->abilities, true)) {
+            return true;
+        }
+
+        return \in_array($ability, ['messages:read', 'suppressions:read'], true) && \in_array('send', $this->abilities, true);
     }
 }

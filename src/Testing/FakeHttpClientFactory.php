@@ -48,6 +48,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
         'GET /messages' => 200,
         'GET /messages/{id}' => 200,
         'DELETE /messages/{id}' => 200,
+        'GET /stats' => 200,
         'POST /recipients/forget' => 200,
         'GET /templates' => 200,
         'POST /templates' => 201,
@@ -69,6 +70,8 @@ final class FakeHttpClientFactory implements HttpClientFactory
         'GET /webhooks' => 200,
         'POST /webhooks' => 201,
         'GET /webhooks/sample' => 200,
+        'GET /webhooks/{id}' => 200,
+        'PATCH /webhooks/{id}' => 200,
         'DELETE /webhooks/{id}' => 204,
         'POST /webhooks/ecommerce' => 200,
         'GET /domains' => 200,
@@ -92,6 +95,8 @@ final class FakeHttpClientFactory implements HttpClientFactory
         'GET /campaigns' => 200,
         'POST /campaigns' => 201,
         'GET /campaigns/{id}' => 200,
+        'PUT /campaigns/{id}' => 200,
+        'DELETE /campaigns/{id}' => 200,
     ];
 
     private const string NOW = '2026-11-11T10:00:00+03:00';
@@ -311,8 +316,10 @@ final class FakeHttpClientFactory implements HttpClientFactory
             'DELETE /messages/{id}' => $this->json($status, ['success' => true, 'id' => $segment(1), 'message_id' => $segment(1), 'status' => 'cancelled']),
             'POST /recipients/forget' => $this->json($status, [
                 'success' => true, 'email' => self::string($body, 'email'), 'deleted' => [], 'skipped_in_progress' => 0,
+                'anonymized' => 0, 'review_pending' => 0, 'not_processed_for_restricted_key' => [],
                 'suppressed' => false, 'retained' => ['suppression_list', 'traffic_logs_5651', 'sending_decisions', 'contacts'], 'message' => 'OK',
             ]),
+            'GET /stats' => $this->json($status, ['data' => self::stats(self::queryValue($request, 'days'))]),
             'POST /templates', 'PUT /templates/{key}' => $this->json($status, ['data' => [
                 'key' => $operation === 'POST /templates' ? self::string($body, 'key') : $segment(1),
                 'active_version' => 1, 'variables' => [], 'versions' => [], 'created_at' => self::NOW, 'updated_at' => self::NOW,
@@ -335,6 +342,9 @@ final class FakeHttpClientFactory implements HttpClientFactory
             'GET /me' => $this->json($status, ['data' => [
                 'account' => ['id' => 1, 'name' => 'Fake account', 'status' => 'active'],
                 'credits' => ['balance' => 0, 'expires_at' => null, 'lots' => []], 'sending_domains' => [], 'abilities' => null,
+                'plan' => ['code' => 'free', 'name' => 'Free'],
+                'limits' => ['transactional_daily' => null, 'transactional_monthly' => null],
+                'usage' => ['transactional_today' => 0, 'transactional_this_month' => 0],
             ]]),
             'GET /suppressions/{email}' => $this->json($status, ['error' => 'not_suppressed', 'message' => 'The address is not suppressed.']),
             'POST /suppressions' => $this->json($status, ['data' => [
@@ -342,20 +352,25 @@ final class FakeHttpClientFactory implements HttpClientFactory
                 'source' => 'api', 'source_label' => 'API', 'source_stream' => null, 'source_campaign_id' => null,
                 'note' => $body['note'] ?? null, 'created_at' => self::NOW, 'expires_at' => null,
             ]]),
-            'DELETE /suppressions/{email}' => $this->json($status, ['data' => ['email' => $segment(1), 'removed' => true]]),
+            'DELETE /suppressions/{email}' => $this->json($status, ['data' => ['email' => $segment(1), 'removed' => true, 'remaining_suppression' => null]]),
             'POST /suppressions/removal-requests' => $this->json($status, ['data' => [
                 'id' => ++$this->sequence, 'email' => self::string($body, 'email'), 'status' => 'pending', 'suppression_reason' => null,
                 'note' => $body['note'] ?? null, 'decision_note' => null, 'created_at' => self::NOW, 'decided_at' => null,
             ]]),
             'GET /suppressions/removal-requests/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(2), 'status' => 'pending']]),
-            'POST /webhooks' => $this->json($status, ['data' => [
-                'id' => ++$this->sequence, 'url' => self::string($body, 'url'), 'events' => $body['events'] ?? [],
-                'is_active' => true, 'created_at' => self::NOW, 'secret' => str_repeat('0', 64),
-            ]]),
-            'GET /webhooks/sample' => $this->json($status, [[
-                'event' => self::queryValue($request, 'event') ?? 'delivered', 'id' => 'evt_fake', 'timestamp' => self::NOW,
-                'data' => ['source' => 'transactional', 'email' => 'recipient@example.com'],
-            ]]),
+            'POST /webhooks' => $this->json($status, ['data' => self::webhook(
+                ++$this->sequence,
+                self::string($body, 'url'),
+                $body['events'] ?? [],
+            ) + ['secret' => str_repeat('0', 64)]]),
+            'GET /webhooks/{id}' => $this->json($status, ['data' => self::webhook((int) $segment(1), 'https://example.com/webhooks/sendertr', ['delivered'])]),
+            'PATCH /webhooks/{id}' => $this->json($status, ['data' => self::webhook(
+                (int) $segment(1),
+                \is_string($body['url'] ?? null) ? $body['url'] : 'https://example.com/webhooks/sendertr',
+                $body['events'] ?? ['delivered'],
+                \is_bool($body['is_active'] ?? null) ? $body['is_active'] : true,
+            )]),
+            'GET /webhooks/sample' => $this->json($status, [self::sampleEvent(self::queryValue($request, 'event') ?? 'delivered')]),
             'DELETE /webhooks/{id}', 'DELETE /domains/{id}' => new Response($status),
             'POST /webhooks/ecommerce' => $this->json($status, ['ok' => true, 'event' => self::string($body, 'event')]),
             'POST /contacts', 'PUT /contacts/{id}' => $this->json($status, ['data' => [
@@ -365,7 +380,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
                 'created' => \is_array($body['contacts'] ?? null) ? \count($body['contacts']) : 0, 'updated' => 0, 'failed' => 0, 'errors' => [],
             ]),
             'GET /contacts/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'consent_status' => 'bilinmiyor', 'lists' => []]]),
-            'DELETE /contacts/{id}', 'DELETE /lists/{id}' => $this->json($status, ['data' => ['deleted' => true, 'id' => (int) $segment(1)]]),
+            'DELETE /contacts/{id}', 'DELETE /lists/{id}', 'DELETE /campaigns/{id}' => $this->json($status, ['data' => ['deleted' => true, 'id' => (int) $segment(1)]]),
             'POST /lists', 'PUT /lists/{id}' => $this->json($status, ['data' => [
                 'id' => $operation === 'POST /lists' ? ++$this->sequence : (int) $segment(1), 'is_tacir_list' => false, 'member_count' => 0,
             ] + array_intersect_key($body, array_flip(['name', 'description', 'is_tacir_list']))]),
@@ -373,8 +388,11 @@ final class FakeHttpClientFactory implements HttpClientFactory
             'GET /segments/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'estimated_count' => 0]]),
             'POST /campaigns' => $this->json($status, ['data' => [
                 'id' => ++$this->sequence, 'status' => 'draft', 'message_type' => $body['message_type'] ?? 'marketing',
-            ] + array_intersect_key($body, array_flip(['name', 'subject', 'from_email', 'from_name']))]),
+            ] + array_intersect_key($body, array_flip(['name', 'subject', 'from_email', 'from_name', 'preview_text', 'template_id']))]),
             'GET /campaigns/{id}' => $this->json($status, ['data' => ['id' => (int) $segment(1), 'status' => 'draft']]),
+            'PUT /campaigns/{id}' => $this->json($status, ['data' => [
+                'id' => (int) $segment(1), 'status' => 'draft',
+            ] + array_intersect_key($body, array_flip(['name', 'subject', 'from_email', 'from_name', 'preview_text', 'template_id', 'message_type']))]),
             default => $this->json($status, new \stdClass()),
         };
     }
@@ -428,6 +446,51 @@ final class FakeHttpClientFactory implements HttpClientFactory
     /**
      * @return array<string, mixed>
      */
+    private static function webhook(int $id, string $url, mixed $events, bool $active = true): array
+    {
+        return [
+            'id' => $id, 'url' => $url, 'events' => $events, 'is_active' => $active, 'created_at' => self::NOW,
+            'fail_count' => 0, 'last_triggered_at' => null, 'created_via' => 'api',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function sampleEvent(string $event): array
+    {
+        return [
+            'event' => $event, 'id' => 'evt_fake', 'timestamp' => self::NOW,
+            'data' => $event === 'domain.verified'
+                ? ['domain_id' => 1, 'domain' => 'example.com', 'verified_at' => self::NOW, 'timestamp' => self::NOW]
+                : ['source' => 'transactional', 'email' => 'recipient@example.com'],
+        ];
+    }
+
+    /**
+     * An empty period.
+     *
+     * @return array<string, mixed>
+     */
+    private static function stats(?string $days): array
+    {
+        $days = $days === null ? 30 : (int) $days;
+        $now = new \DateTimeImmutable(self::NOW);
+
+        return [
+            'days' => $days,
+            'from' => $now->modify(\sprintf('-%d days', max(0, $days - 1)))->format('Y-m-d'),
+            'to' => $now->format('Y-m-d'),
+            'transactional' => [
+                'sent' => 0, 'delivered' => 0, 'bounced' => 0, 'complained' => 0, 'deferred' => 0, 'failed' => 0, 'opened' => 0, 'clicked' => 0,
+                'rates' => ['delivery' => null, 'bounce' => null, 'complaint' => null, 'open' => null, 'click' => null, 'ctor' => null],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private static function domain(int $id, string $domain): array
     {
         return [
@@ -447,6 +510,7 @@ final class FakeHttpClientFactory implements HttpClientFactory
         return [
             'email' => $email, 'result' => 'valid', 'score' => 100, 'mx_found' => true, 'smtp_check' => true, 'smtp_message' => '250 OK',
             'is_disposable' => false, 'is_role_based' => false, 'is_catch_all' => false, 'is_spam_trap' => false,
+            'kod' => 'kabul', 'charged' => true,
         ];
     }
 

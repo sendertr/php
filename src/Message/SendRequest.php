@@ -24,7 +24,7 @@ final readonly class SendRequest
     public const int EXPIRES_IN_MIN = 60;
     public const int EXPIRES_IN_MAX = 604800;
 
-    /** @var array<string, string>|null */
+    /** @var array<string, string|int|float|bool|null>|null */
     public ?array $variables;
     /** @var list<string>|null */
     public ?array $cc;
@@ -40,7 +40,8 @@ final readonly class SendRequest
     public ?array $metadata;
 
     /**
-     * @param array<string, string>|null $variables   template variables (string values only)
+     * @param array<string, string|int|float|bool|null>|null $variables template variables (flat keys; the API
+     *                                   writes true as "1", false and null as an empty string)
      * @param list<string>|null          $cc
      * @param list<string>|null          $bcc
      * @param list<Attachment>|null      $attachments
@@ -71,7 +72,7 @@ final readonly class SendRequest
         public ?int $expiresIn = null,
         public ?\DateTimeImmutable $sendAt = null,
     ) {
-        $this->variables = $variables === null ? null : Validate::stringMap($variables, 'variables');
+        $this->variables = $variables === null ? null : Validate::scalarMap($variables, 'variables');
         $this->cc = $cc === null ? null : Validate::stringList($cc, 'cc');
         $this->bcc = $bcc === null ? null : Validate::stringList($bcc, 'bcc');
         $this->headers = $headers === null ? null : Validate::stringMap($headers, 'headers');
@@ -173,7 +174,7 @@ final readonly class SendRequest
             html: self::str($data, 'html'),
             text: self::str($data, 'text'),
             template: self::str($data, 'template'),
-            variables: self::stringMap($data, 'variables'),
+            variables: self::scalarMap($data, 'variables'),
             fromEmail: self::str($data, 'from_email'),
             fromName: self::str($data, 'from_name'),
             replyTo: self::str($data, 'reply_to'),
@@ -321,6 +322,18 @@ final readonly class SendRequest
         $value = self::arr($data, $key);
 
         return $value === null ? null : Validate::stringMap($value, $key);
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<string, string|int|float|bool|null>|null
+     */
+    private static function scalarMap(array $data, string $key): ?array
+    {
+        $value = self::arr($data, $key);
+
+        return $value === null ? null : Validate::scalarMap($value, $key);
     }
 
     /**

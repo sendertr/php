@@ -14,6 +14,7 @@ use SenderTR\Model\ContactBulkResult;
 use SenderTR\Model\ContactRequest;
 use SenderTR\Model\Deletion;
 use SenderTR\Response\Page;
+use SenderTR\Response\Warning;
 
 /**
  * Contacts (abilities `contacts:read`, `contacts:write`): GET/POST /contacts,
@@ -72,7 +73,10 @@ final class Contacts
 
     /**
      * POST /contacts: creates the contact or updates the one with the same
-     * e-mail address. Contact::$created tells which (201 or 200). The plan's
+     * e-mail address. Contact::$created tells which (201 or 200). Creating a
+     * contact through the API is not consent: without consent_status it stays
+     * `bilinmiyor`, and an opt-out is not reverted (see Contact::$warnings).
+     * custom_fields is replaced, not merged. The plan's
      * contact limit applies to new contacts only (422 `contact_limit_reached`).
      *
      * @param ContactRequest|array<string, mixed> $contact
@@ -81,7 +85,12 @@ final class Contacts
     {
         $response = $this->transport->send('POST', '/contacts', body: self::upsertBody($contact, 'POST /contacts'));
 
-        return Contact::fromArray($response->data('POST /contacts'), $response->requestId, $response->status === 201);
+        return Contact::fromArray(
+            $response->data('POST /contacts'),
+            $response->requestId,
+            $response->status === 201,
+            Warning::listFrom($response->object('POST /contacts')),
+        );
     }
 
     /**
@@ -121,7 +130,11 @@ final class Contacts
             : Validate::onlyKeys(Validate::map($contact, 'The contact'), self::UPDATE_FIELDS, 'PUT /contacts/{id}');
         $response = $this->transport->send('PUT', '/contacts/' . $id, body: $body);
 
-        return Contact::fromArray($response->data('PUT /contacts/{id}'), $response->requestId);
+        return Contact::fromArray(
+            $response->data('PUT /contacts/{id}'),
+            $response->requestId,
+            warnings: Warning::listFrom($response->object('PUT /contacts/{id}')),
+        );
     }
 
     /**

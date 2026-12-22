@@ -15,7 +15,8 @@ use SenderTR\Model\TemplateSummary;
 use SenderTR\Response\Page;
 
 /**
- * Transactional templates (ability `templates`): GET/POST /templates,
+ * Transactional templates (ability `templates`; sending with a template needs
+ * only `send`): GET/POST /templates,
  * GET/PUT/DELETE /templates/{key}, POST /templates/{key}/activate/{version}.
  */
 final class Templates
@@ -67,7 +68,9 @@ final class Templates
 
     /**
      * PUT /templates/{key}: creates and activates a new version. Fields not
-     * given are taken from the active version.
+     * given are kept from the active version; a field given as null (in the
+     * array form) or "" is cleared. Equal content creates no version and sets
+     * Template::$unchanged. At 50 versions the oldest inactive one is deleted.
      *
      * @param TemplateRequest|array<string, mixed> $template the key of a TemplateRequest is ignored
      */
