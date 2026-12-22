@@ -6,6 +6,39 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [0.3.0] - 2026-12-22
+
+OpenAPI belirtimi 1.11.0'a (`resources/openapi/1.11.0.json`) güncellendi. Var olan yöntemler ve yapıcı parametreleri korunur; yeni parametreler yalnızca sona eklendi. Bağımlılık kısıtı `^0.2` olan projeler `^0.3`'e yükseltmelidir.
+
+### Eklenenler
+
+- `messages()->stats(?days)` (`GET /stats`): `Model\Stats`, `TransactionalStats`, `StatsRates`.
+- `messages()->list()` için `to`, `tag`, `subject` süzgeçleri (son 30 gün) ve `Page::warnings()`.
+- `webhooks()->get(id)`, `update(id, ?url, ?events, ?isActive)` (`PATCH`), `samples(?event)`; `WebhookSubscription` üzerinde `failCount`, `lastTriggeredAt`, `createdVia`, `warnings`, `created`.
+- `campaigns()->update(id, array)` (`PUT`), `campaigns()->delete(id)`; `Campaign` ve `CampaignRequest` üzerinde `previewText`, `templateId`. Belirtimdeki 54 işlemin tamamı (takma adlar ve `POST /webhooks/ecommerce/{token}` hariç) kapsanır.
+- Uyarılar: `Response\Warning`; gönderim, toplu gönderim, doğrulama, webhook ve kişi yanıtlarında `warnings`.
+- `SendRecipient::isFailed()`, `SendResponse::failedRecipients()` (`failed` / `queue_unavailable` kopyalar).
+- `Account::$plan`, `$limits`, `$usage`.
+- `VerificationResult::$code` (`kod`), `$charged`, `$message`, `$warnings`; `VerificationStatus::Kep`.
+- `WebhookEventType::DomainVerified` (`domain.verified`); `WebhookEventData` üzerinde `domainId`, `domain`, `verifiedAt`, `reporter`, `type`, `transactionalId`.
+- `RecipientForgetResult::$anonymized`, `$reviewPending`, `$notProcessedForRestrictedKey`; `SuppressionRemoval::$remainingSuppression`; `Template::$unchanged`; `Contact::$warnings`, `ContactBulkResult::$warnings`.
+- `FakeHttpClientFactory` yeni uçlar ve alanlar için varsayılan yanıt verir.
+
+### Değişenler
+
+- `variables` artık string dışında sayı, boolean ve `null` değer de kabul eder (`SendRequest`, `SendRequestBuilder`). `SendRequest::$variables` türü buna göre genişledi: bu alanı okuyan kodda statik analiz uyarısı görülebilir. `X-SenderTR-Variables` başlığı string değerli kalır.
+- `Account::can()`: `send` yetkisi `messages:read` ve `suppressions:read` yerine de geçer, `*` her yetkiyi verir.
+- `WebhookEventType` ve `VerificationStatus` enum'larına yeni durum eklendi; bu enum'lar üzerinde `default` kolu olmayan `match` ifadelerini güncelleyin.
+- `Client::VERSION` 0.3.0, `Client::API_SPEC_VERSION` 1.11.0; belirtim anlık görüntüsü 1.5.0'dan 1.11.0'a taşındı.
+
+### API davranışında dikkat edilecekler
+
+- Kuyruğa alınamayan ileti `503 queue_unavailable` (toplu gönderimde ileti bazında ret, cc/bcc/ekte kopya bazında `failed`) ile bildirilir.
+- Ayrılmış alan adlarındaki (`example.com` gibi) alıcılar `422 recipient_domain_reserved` alır.
+- `webhooks()->create()`, aynı adres ve olaylarla etkin kayıt varsa onu `secret` olmadan döner (`created: false`). Webhook adresi `https://` olmalıdır.
+- Kampanya taslağında konu en çok 255, gönderen adı en çok 100 karakterdir; hedef tek liste ya da tek segmenttir; `message_type` `system` kabul edilmez.
+- `verifyBulk()` 45 saniyeye kadar sürebilir; varsayılan 30 saniyelik profil zaman aşımını yükseltin.
+
 ## [0.2.0] - 2026-12-14
 
 OpenAPI belirtimi 1.5.0'a (`resources/openapi/1.5.0.json`) güncellendi; geriye uyumlu, yalnızca eklemeler.
@@ -55,5 +88,7 @@ OpenAPI belirtimi 1.5.0'a (`resources/openapi/1.5.0.json`) güncellendi; geriye 
 - Belirtim anlık görüntüsüne karşı uyum testi (`SpecConformanceTest`): işlem kapsamı, yanıt alanları, enum değerleri, istek alanları.
 - Podman araç zinciri (`Containerfile`, `Makefile`), PHPUnit paketi, PHPStan seviye 9, PER-CS 2.0, GitHub Actions iş akışları ve Dependabot yapılandırması.
 
-[Yayımlanmamış]: https://git.alastyr.dev/sendertr/php/compare/0.1.0...HEAD
+[Yayımlanmamış]: https://git.alastyr.dev/sendertr/php/compare/0.3.0...HEAD
+[0.3.0]: https://git.alastyr.dev/sendertr/php/compare/0.2.0...0.3.0
+[0.2.0]: https://git.alastyr.dev/sendertr/php/compare/0.1.0...0.2.0
 [0.1.0]: https://git.alastyr.dev/sendertr/php/releases/tag/0.1.0
